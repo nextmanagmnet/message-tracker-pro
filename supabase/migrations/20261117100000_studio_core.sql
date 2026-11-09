@@ -180,7 +180,8 @@ DECLARE
   v_spent int;
   v_job uuid;
 BEGIN
-  IF auth.uid() IS NULL OR NOT public.user_in_agency(auth.uid(), p_agency) THEN
+  -- Same permission the edge functions require, so a low-permission member cannot burn credits by calling this directly.
+  IF auth.uid() IS NULL OR NOT public.has_agency_permission(auth.uid(), p_agency, 'clients') THEN
     RAISE EXCEPTION 'STUDIO_FORBIDDEN';
   END IF;
   SELECT credits INTO v_cost FROM public.studio_credit_costs WHERE kind = p_kind AND quality = p_quality;
@@ -262,3 +263,25 @@ WITH CHECK (bucket_id = 'studio-brand' AND CASE WHEN (storage.foldername(name))[
 CREATE POLICY "Members delete studio brand files" ON storage.objects FOR DELETE TO authenticated
 USING (bucket_id = 'studio-brand' AND CASE WHEN (storage.foldername(name))[1] ~ '^[0-9a-f-]{36}$'
   THEN public.user_in_agency((SELECT auth.uid()), ((storage.foldername(name))[1])::uuid) ELSE false END);
+
+-- Service role only: a job that never finished (function crashed or timed out after reserving) is marked failed and
+-- refunded once. Schedule it every few minutes (pg_cron: SELECT public.studio_fail_stale_jobs(15)). Returns how many.
+CREATE OR REPLACE FUNCTION public.studio_fail_stale_jobs(p_minutes int DEFAULT 15)
+RETURNS int LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
+AS $$
+DECLARE
+  v_job uuid;
+  v_n int := 0;
+BEGIN
+  FOR v_job IN
+    SELECT id FROM public.studio_jobs
+    WHERE status IN ('queued', 'running') AND created_at < now() - make_interval(mins => GREATEST(p_minutes, 5))
+    FOR UPDATE SKIP LOCKED
+  LOOP
+    UPDATE public.studio_jobs SET status = 'failed', error = 'timed out', finished_at = now() WHERE id = v_job;
+    IF public.studio_refund_job(v_job) THEN v_n := v_n + 1; END IF;
+  END LOOP;
+  RETURN v_n;
+END $$;
+REVOKE EXECUTE ON FUNCTION public.studio_fail_stale_jobs(int) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.studio_fail_stale_jobs(int) TO service_role;

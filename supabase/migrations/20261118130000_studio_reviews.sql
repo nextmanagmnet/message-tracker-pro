@@ -37,7 +37,11 @@ CREATE TABLE public.studio_review_audit (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE OR REPLACE FUNCTION public.studio_review_audit_immutable() RETURNS trigger LANGUAGE plpgsql SET search_path = ''
-AS $$ BEGIN RAISE EXCEPTION 'studio_review_audit is append-only'; END $$;
+AS $$ BEGIN
+  -- Deleting a post cascades here (trigger depth >= 2); a direct change is refused.
+  IF TG_OP = 'DELETE' AND pg_trigger_depth() >= 2 THEN RETURN OLD; END IF;
+  RAISE EXCEPTION 'studio_review_audit is append-only';
+END $$;
 CREATE TRIGGER studio_review_audit_no_change BEFORE UPDATE OR DELETE ON public.studio_review_audit
 FOR EACH ROW EXECUTE FUNCTION public.studio_review_audit_immutable();
 
@@ -90,6 +94,11 @@ BEGIN
     UPDATE public.studio_posts SET status = 'draft' WHERE id = v_rev.post_id AND status = 'in_review';
     INSERT INTO public.studio_post_events (post_id, agency_id, from_status, to_status, note, actor)
     VALUES (v_rev.post_id, v_rev.agency_id, 'in_review', 'draft', 'review approved', auth.uid());
+  ELSE
+    -- Back to the owner as a draft so they can edit it; the note stays readable in studio_reviews.
+    UPDATE public.studio_posts SET status = 'draft' WHERE id = v_rev.post_id AND status = 'in_review';
+    INSERT INTO public.studio_post_events (post_id, agency_id, from_status, to_status, note, actor)
+    VALUES (v_rev.post_id, v_rev.agency_id, 'in_review', 'draft', 'changes requested', auth.uid());
   END IF;
 
   INSERT INTO public.studio_review_audit (review_id, agency_id, post_id, actor, action, note)

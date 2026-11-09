@@ -103,7 +103,10 @@ Deno.serve(
       // Regenerate replaces only untouched drafts and skipped posts; approved/scheduled/posted ones stay.
       if (regenerate && existing?.length) {
         const old = existing.filter((p: { status: string }) => p.status === "draft" || p.status === "skipped").map((p: { id: string }) => p.id);
-        if (old.length) await supabase.from("studio_posts").delete().in("id", old);
+        if (old.length) {
+          const { error: delErr } = await supabase.from("studio_posts").delete().in("id", old);
+          if (delErr) console.error("studio-week could not remove old drafts", delErr.code);
+        }
       }
       await supabase
         .from("studio_jobs")

@@ -27,15 +27,11 @@ ALTER TABLE public.studio_whatsapp_opt_ins ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON public.studio_whatsapp_batches, public.studio_whatsapp_opt_ins FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.studio_whatsapp_batches TO authenticated;
-GRANT SELECT, INSERT ON public.studio_whatsapp_opt_ins TO authenticated;
-GRANT UPDATE (opted_in_at, opted_out_at) ON public.studio_whatsapp_opt_ins TO authenticated;
+-- Members can only READ opt-ins. Opt-in must come from the phone owner (an inbound YES or a verification code) through the
+-- service role, and STOP must stay sticky, so members get no INSERT or UPDATE.
+GRANT SELECT ON public.studio_whatsapp_opt_ins TO authenticated;
 
 CREATE POLICY "Members read whatsapp batches" ON public.studio_whatsapp_batches FOR SELECT TO authenticated
   USING (public.user_in_agency(auth.uid(), agency_id) OR public.is_platform_admin());
 CREATE POLICY "Members read opt-ins" ON public.studio_whatsapp_opt_ins FOR SELECT TO authenticated
   USING (public.user_in_agency(auth.uid(), agency_id) OR public.is_platform_admin());
-CREATE POLICY "Members add opt-ins" ON public.studio_whatsapp_opt_ins FOR INSERT TO authenticated
-  WITH CHECK (public.user_in_agency(auth.uid(), agency_id));
-CREATE POLICY "Members edit opt-ins" ON public.studio_whatsapp_opt_ins FOR UPDATE TO authenticated
-  USING (public.user_in_agency(auth.uid(), agency_id))
-  WITH CHECK (public.user_in_agency(auth.uid(), agency_id));

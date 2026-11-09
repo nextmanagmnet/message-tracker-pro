@@ -35,3 +35,7 @@ verify_jwt = false
 
 [functions.tiktok-audiences]
 verify_jwt = false
+
+# Called by the WhatsApp relay with an HMAC signature (checked in code).
+[functions.studio-whatsapp]
+verify_jwt = false
