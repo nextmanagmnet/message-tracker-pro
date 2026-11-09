@@ -27,6 +27,17 @@ import arTone from "./locales/ar/tone.json";
 import enDelivery from "./locales/en/delivery.json";
 import arDelivery from "./locales/ar/delivery.json";
 
+import enStudio from "./locales/en/studio.json";
+import arStudio from "./locales/ar/studio.json";
+import enStudioSetup from "./locales/en/studioSetup.json";
+import arStudioSetup from "./locales/ar/studioSetup.json";
+import enStudioBrand from "./locales/en/studioBrand.json";
+import arStudioBrand from "./locales/ar/studioBrand.json";
+import enAdmin from "./locales/en/admin.json";
+import arAdmin from "./locales/ar/admin.json";
+import enStudioCore from "./locales/en/studioCore.json";
+import arStudioCore from "./locales/ar/studioCore.json";
+
 export type Language = "en" | "ar";
 
 const LANG_KEY = "wob-lang";
@@ -52,6 +63,11 @@ i18n.use(initReactI18next).init({
   resources: {
     en: {
       common: enCommon,
+      studio: enStudio,
+      studioSetup: enStudioSetup,
+      studioBrand: enStudioBrand,
+      admin: enAdmin,
+      studioCore: enStudioCore,
       features: enFeatures,
       landing: enLanding,
       agencylinks: enAgencyLinks,
@@ -67,6 +83,11 @@ i18n.use(initReactI18next).init({
     },
     ar: {
       common: arCommon,
+      studio: arStudio,
+      studioSetup: arStudioSetup,
+      studioBrand: arStudioBrand,
+      admin: arAdmin,
+      studioCore: arStudioCore,
       features: arFeatures,
       landing: arLanding,
       agencylinks: arAgencyLinks,
@@ -85,6 +106,11 @@ i18n.use(initReactI18next).init({
   fallbackLng: "en",
   ns: [
     "common",
+    "studio",
+    "studioSetup",
+    "studioBrand",
+    "studioCore",
+    "admin",
     "features",
     "landing",
     "agencylinks",

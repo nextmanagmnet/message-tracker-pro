@@ -23,6 +23,7 @@ import { Logo } from "@/components/brand/Logo";
 import { useAgency, type Permission } from "@/hooks/useAgency";
 import { ModuleSwitcher } from "./ModuleSwitcher";
 import { areaOfPath } from "@/modules/registry";
+import { adminNav, studioNav } from "@/modules/nav";
 import { cn } from "@/lib/utils";
 
 const mainItems = [
@@ -48,9 +49,6 @@ const agencyItems: NavItem[] = [
   { icon: Wallet, key: "nav.funding", path: "/funding", permission: "funding" },
 ];
 
-// Each module brings its own menu. Studio's grows as its screens are built.
-const studioItems: NavItem[] = [{ icon: LayoutDashboard, key: "modules.studioHome", path: "/studio" }];
-const adminItems: NavItem[] = [{ icon: Users, key: "modules.adminCustomers", path: "/admin" }];
 
 interface SidebarProps {
   collapsed: boolean;
@@ -112,7 +110,7 @@ export const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
 
         <nav className="flex-1 overflow-y-auto px-3 py-6 space-y-1">
           {area !== "ads" ? (
-            (area === "studio" ? studioItems : adminItems).map(renderItem)
+            (area === "studio" ? studioNav : adminNav).map(renderItem)
           ) : (
             <>
           {lean ? (

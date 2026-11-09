@@ -40,8 +40,8 @@ const LinkedAccount = lazy(() => import("./pages/LinkedAccount"));
 const Audiences = lazy(() => import("./pages/Audiences"));
 const Optimizer = lazy(() => import("./pages/Optimizer"));
 const Inbox = lazy(() => import("./pages/Inbox"));
-const StudioHome = lazy(() => import("./pages/studio/StudioHome"));
-const AdminCustomers = lazy(() => import("./pages/admin/Customers"));
+const StudioRoutes = lazy(() => import("./pages/studio"));
+const AdminRoutes = lazy(() => import("./pages/admin"));
 
 const queryClient = new QueryClient();
 
@@ -250,21 +250,21 @@ const App = () => (
                     }
                   />
                   <Route
-                    path="/studio"
+                    path="/studio/*"
                     element={
                       <P>
                         <ModuleOnly module="studio">
-                          <StudioHome />
+                          <StudioRoutes />
                         </ModuleOnly>
                       </P>
                     }
                   />
                   <Route
-                    path="/admin"
+                    path="/admin/*"
                     element={
                       <P>
                         <PlatformAdminOnly>
-                          <AdminCustomers />
+                          <AdminRoutes />
                         </PlatformAdminOnly>
                       </P>
                     }
