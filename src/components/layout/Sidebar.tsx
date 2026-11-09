@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { useAgency, type Permission } from "@/hooks/useAgency";
+import { ModuleSwitcher } from "./ModuleSwitcher";
+import { areaOfPath } from "@/modules/registry";
 import { cn } from "@/lib/utils";
 
 const mainItems = [
@@ -46,6 +48,10 @@ const agencyItems: NavItem[] = [
   { icon: Wallet, key: "nav.funding", path: "/funding", permission: "funding" },
 ];
 
+// Each module brings its own menu. Studio's grows as its screens are built.
+const studioItems: NavItem[] = [{ icon: LayoutDashboard, key: "modules.studioHome", path: "/studio" }];
+const adminItems: NavItem[] = [{ icon: Users, key: "modules.adminCustomers", path: "/admin" }];
+
 interface SidebarProps {
   collapsed: boolean;
   onToggle: () => void;
@@ -62,6 +68,7 @@ export const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
   // An agency with no clients of its own works only through linked users, so the per-client pages would all be empty.
   const lean = !loading && !isIndividual && !isClientUser && clients.length === 0;
   const rtl = i18n.dir() === "rtl";
+  const area = areaOfPath(location.pathname);
 
   const renderItem = (item: NavItem) => {
     const isActive = item.path === "/" ? location.pathname === "/" : location.pathname.startsWith(item.path);
@@ -101,7 +108,13 @@ export const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
           </Link>
         </div>
 
+        <ModuleSwitcher collapsed={collapsed} />
+
         <nav className="flex-1 overflow-y-auto px-3 py-6 space-y-1">
+          {area !== "ads" ? (
+            (area === "studio" ? studioItems : adminItems).map(renderItem)
+          ) : (
+            <>
           {lean ? (
             <>
               {/* Dashboard, Clients, then Campaigns third, then the rest */}
@@ -125,6 +138,8 @@ export const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
               )}
               <div className="space-y-1">{agencyNav.map(renderItem)}</div>
             </div>
+          )}
+            </>
           )}
         </nav>
 

@@ -9,6 +9,8 @@ import { AgencyProvider, useAgency } from "@/hooks/useAgency";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { SetPasswordGate } from "@/components/SetPasswordGate";
 import { PendingJoinRedirect } from "@/components/join/PendingJoinRedirect";
+import { useModules, usePlatformAdmin } from "@/hooks/useModules";
+import type { ModuleId } from "@/modules/registry";
 import Auth from "./pages/Auth";
 
 const Index = lazy(() => import("./pages/Index"));
@@ -38,6 +40,8 @@ const LinkedAccount = lazy(() => import("./pages/LinkedAccount"));
 const Audiences = lazy(() => import("./pages/Audiences"));
 const Optimizer = lazy(() => import("./pages/Optimizer"));
 const Inbox = lazy(() => import("./pages/Inbox"));
+const StudioHome = lazy(() => import("./pages/studio/StudioHome"));
+const AdminCustomers = lazy(() => import("./pages/admin/Customers"));
 
 const queryClient = new QueryClient();
 
@@ -77,6 +81,19 @@ const CampaignsRoute = () => {
   const { loading, isIndividual, isClientUser, clients } = useAgency();
   if (loading) return <PageFallback />;
   return !isIndividual && !isClientUser && clients.length === 0 ? <AgencyCampaigns /> : <Campaigns />;
+};
+
+// A module's pages only open for customers who have that module (the server enforces its own data rules too).
+const ModuleOnly = ({ module, children }: { module: ModuleId; children: ReactNode }) => {
+  const { modules, loading } = useModules();
+  if (loading) return <PageFallback />;
+  return modules.includes(module) ? <>{children}</> : <Navigate to="/" replace />;
+};
+
+const PlatformAdminOnly = ({ children }: { children: ReactNode }) => {
+  const { isPlatformAdmin, loading } = usePlatformAdmin();
+  if (loading) return <PageFallback />;
+  return isPlatformAdmin ? <>{children}</> : <Navigate to="/" replace />;
 };
 
 const App = () => (
@@ -229,6 +246,26 @@ const App = () => (
                     element={
                       <P>
                         <WalletPage />
+                      </P>
+                    }
+                  />
+                  <Route
+                    path="/studio"
+                    element={
+                      <P>
+                        <ModuleOnly module="studio">
+                          <StudioHome />
+                        </ModuleOnly>
+                      </P>
+                    }
+                  />
+                  <Route
+                    path="/admin"
+                    element={
+                      <P>
+                        <PlatformAdminOnly>
+                          <AdminCustomers />
+                        </PlatformAdminOnly>
                       </P>
                     }
                   />

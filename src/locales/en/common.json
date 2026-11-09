@@ -290,5 +290,18 @@
     "title": "404",
     "message": "This page drifted off into space.",
     "home": "Back to dashboard"
+  },
+  "modules": {
+    "ads": "TikTok Ads",
+    "studio": "Studio",
+    "admin": "Admin",
+    "studioHome": "Home",
+    "studioSubtitle": "AI social media team",
+    "studioSoonTitle": "Studio is being built",
+    "studioSoonBody": "Brand, strategy, posts, videos and UGC will appear here.",
+    "adminCustomers": "Customers",
+    "adminCustomersSubtitle": "Every customer and the modules they have",
+    "customer": "Customer",
+    "adminSaveFailed": "Could not save. Try again."
   }
 }
