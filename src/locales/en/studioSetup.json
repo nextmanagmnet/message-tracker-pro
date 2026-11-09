@@ -1,1 +1,53 @@
-{}
+{
+  "title": "Set up your brand",
+  "progress": "Step {{n}} of {{total}}",
+  "back": "Back",
+  "next": "Next",
+  "skip": "Skip",
+  "saveFailed": "We could not save. Please try again.",
+  "uploadFailed": "The upload did not work. Please try again.",
+  "strategyFailed": "We could not make your plan right now. Please try again in a moment.",
+  "done": "Your brand is ready",
+  "categories": {
+    "fashion": "Fashion", "food": "Food", "beauty": "Beauty", "home": "Home and decor",
+    "electronics": "Electronics", "services": "Services", "health": "Health and fitness", "other": "Something else"
+  },
+  "business": {
+    "title": "What do you sell?",
+    "name": "Your business name",
+    "category": "Pick what is closest",
+    "description": "Tell us about it in a few words",
+    "descriptionHint": "For example: handmade candles for gifts",
+    "instagram": "Instagram name (optional)",
+    "instagramBad": "This does not look like an Instagram name."
+  },
+  "brand": {
+    "title": "What about your brand look?",
+    "keep": "I have my own look",
+    "keepHint": "Upload your logo and pick your colors",
+    "guideline": "I have a brand guide (PDF)",
+    "guidelineHint": "Upload the file and we read it for you",
+    "make": "Make me a brand",
+    "makeHint": "Tell us the feeling you want",
+    "logo": "Your logo",
+    "uploadLogo": "Upload logo",
+    "colors": "Your colors",
+    "tone": "How should you sound?",
+    "uploadPdf": "Upload PDF",
+    "vibe": "A few words about the feeling you want",
+    "vibeHint": "For example: calm, natural, modern",
+    "comingSoon": "Making a brand for you is coming soon. We saved your words and will use them."
+  },
+  "competitors": {
+    "title": "Who do you look up to?",
+    "hint": "Add up to 5 Instagram accounts of similar shops. You can skip this."
+  },
+  "strategy": {
+    "title": "Your plan",
+    "intro": "We have what we need. Let us make your plan.",
+    "make": "Make my plan",
+    "making": "Making your plan...",
+    "looksGood": "Looks good",
+    "again": "Make a new one"
+  }
+}

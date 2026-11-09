@@ -1,1 +1,18 @@
-{}
+{
+  "title": "Brand kit",
+  "empty": "You have not set up your brand yet.",
+  "startSetup": "Start setup",
+  "name": "Brand name",
+  "logo": "Logo",
+  "uploadLogo": "Upload logo",
+  "colors": "Colors",
+  "tone": "Tone",
+  "notes": "Notes",
+  "save": "Save",
+  "saved": "Saved",
+  "saveFailed": "We could not save. Please try again.",
+  "uploadFailed": "The upload did not work. Please try again.",
+  "strategyTitle": "Your plan",
+  "noStrategy": "You do not have a plan yet.",
+  "continueSetup": "Finish setup"
+}

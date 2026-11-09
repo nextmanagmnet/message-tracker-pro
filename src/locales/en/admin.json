@@ -2,5 +2,24 @@
   "nav": {
     "customers": "Customers",
     "plans": "Plans"
+  },
+  "plans": {
+    "subtitle": "Set up the plans customers can be put on, for each module.",
+    "noPlans": "No plans yet.",
+    "add": "Add plan",
+    "name": "Plan name",
+    "price": "Monthly price (USD)",
+    "perMonth": "/ month",
+    "status": "Status",
+    "active": "Active",
+    "inactive": "Inactive",
+    "edit": "Edit",
+    "save": "Save",
+    "cancel": "Cancel",
+    "invalidName": "Enter a plan name.",
+    "invalidPrice": "Enter a price like 19 or 19.99.",
+    "saveFailed": "Could not save. Please try again.",
+    "saved": "Saved",
+    "deactivateHint": "Inactive plans stay with customers who already have them, but can't be given to new ones."
   }
 }

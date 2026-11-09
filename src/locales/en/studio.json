@@ -1,7 +1,37 @@
 {
-  "nav": {
-    "home": "Home",
-    "setup": "Setup",
-    "brand": "Brand kit"
+  "nav": { "home": "Home", "setup": "Setup", "brand": "Brand kit" },
+  "title": "Studio",
+  "notReadyTitle": "Studio is not set up yet",
+  "notReadyBody": "This part is being prepared for your account. Please check back soon.",
+  "loadFailed": "Something went wrong",
+  "loadFailedBody": "We could not load your page. Please refresh and try again.",
+  "tones": { "friendly": "Friendly", "professional": "Professional", "playful": "Playful", "luxury": "Luxury", "warm": "Warm", "bold": "Bold" },
+  "pickColor": "Pick a color",
+  "addColor": "Add color",
+  "remove": "Remove",
+  "uploaded": "File uploaded",
+  "add": "Add",
+  "handleError": {
+    "invalid": "That does not look like an Instagram name. Use letters, numbers, dots or underscores.",
+    "duplicate": "You already added this one.",
+    "max": "You can add up to {{max}} accounts."
+  },
+  "strategy": {
+    "goals": "Your goals",
+    "audience": "Who you are talking to",
+    "themes": "Three themes for your posts",
+    "rhythm": "How often to post",
+    "calendar": "Your first 4 weeks",
+    "week": "Week {{n}}"
+  },
+  "home": {
+    "startTitle": "Let us set up your brand",
+    "startBody": "A few simple questions and we will build your plan for social media.",
+    "start": "Start setup",
+    "strategyReady": "Your plan is ready",
+    "setupUnfinished": "Your setup is not finished",
+    "continue": "Continue setup",
+    "viewBrand": "See my brand",
+    "next": "Next: your weekly posts are coming soon."
   }
 }
