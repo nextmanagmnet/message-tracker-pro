@@ -18,8 +18,11 @@ import {
   Chip, ColorPicker, FileUpload, HandleChips, Loading, NotReady, ToneChips,
 } from "@/components/studio/StudioBits";
 import {
-  fromBrand, saveBrandRow, uploadBrandFile, useStudioBrand, type StudioStrategy,
+  fromBrand, saveBrandRow, toRow, uploadBrandFile, useStudioBrand, type StudioStrategy,
 } from "@/components/studio/useStudioBrand";
+import { DirectionPicker } from "@/components/studio/brandai/DirectionPicker";
+import { GuidelineReader } from "@/components/studio/brandai/GuidelineReader";
+import { withBrandFonts } from "@/modules/studio/brandai";
 
 const Setup = () => {
   const { t } = useTranslation("studioSetup");
@@ -30,6 +33,7 @@ const Setup = () => {
   const [brandId, setBrandId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
+  const [fonts, setFonts] = useState<unknown>(null); // studio_brands.fonts: {setup, brand}; kept so later saves do not drop {brand}
   const init = useRef(false);
 
   // Resume a half-done setup once, when the saved brand arrives.
@@ -39,6 +43,7 @@ const Setup = () => {
     if (brand) {
       setBrandId(brand.id);
       setS(fromBrand(brand));
+      setFonts(brand.fonts);
       if (strategy && brand.status === "draft") setResult(strategy.content);
     }
   }, [loading, brand, strategy]);
@@ -50,7 +55,7 @@ const Setup = () => {
   const patch = (p: Partial<SetupState>) => setS((x) => ({ ...x, ...p }));
 
   const save = async (state = s, extra: Record<string, unknown> = {}) => {
-    const bid = await saveBrandRow(agencyId, brandId, state, extra);
+    const bid = await saveBrandRow(agencyId, brandId, state, { ...withBrandFonts(fonts, toRow(state)), ...extra });
     setBrandId(bid);
     return bid;
   };
@@ -124,6 +129,10 @@ const Setup = () => {
     }
   };
 
+  const ai = {
+    agencyId, brandId, state: s, fonts, ensureBrand: () => save(),
+    onApplied: (ns: SetupState, f: unknown) => { setS(ns); setFonts(f); },
+  };
   const modes: BrandMode[] = ["keep", "guideline", "make"];
   const strat: StudioStrategy | null = result ? { id: "", content: result, created_at: "" } : null;
 
@@ -181,14 +190,17 @@ const Setup = () => {
               </div>
             )}
             {s.mode === "guideline" && (
-              <FileUpload path={s.guidelinePath} accept="application/pdf" busy={busy === "guideline"} label={t("brand.uploadPdf")} onFile={(f) => upload(f, "guideline")} />
+              <div className="space-y-4">
+                <FileUpload path={s.guidelinePath} accept="application/pdf" busy={busy === "guideline"} label={t("brand.uploadPdf")} onFile={(f) => upload(f, "guideline")} />
+                <GuidelineReader {...ai} />
+              </div>
             )}
             {s.mode === "make" && (
               <div className="space-y-3">
                 <Field label={t("brand.vibe")}>
                   <Textarea className="text-base" rows={3} value={s.vibe} placeholder={t("brand.vibeHint")} onChange={(e) => patch({ vibe: e.target.value })} />
                 </Field>
-                <p className="rounded-xl bg-muted p-3 text-sm">{t("brand.comingSoon")}</p>
+                <DirectionPicker {...ai} />
               </div>
             )}
           </div>

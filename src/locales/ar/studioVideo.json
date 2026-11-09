@@ -1,1 +1,20 @@
-{}
+{
+  "total": "المدة الإجمالية {{count}} ثانية",
+  "scenesCount_zero": "بدون مشاهد",
+  "scenesCount_one": "مشهد واحد",
+  "scenesCount_two": "مشهدان",
+  "scenesCount_few": "{{count}} مشاهد",
+  "scenesCount_many": "{{count}} مشهدًا",
+  "scenesCount_other": "{{count}} مشهد",
+  "scene": "المشهد {{n}}",
+  "seconds": "{{count}} ث",
+  "voiceover": "التعليق الصوتي",
+  "noText": "مشهد بدون نص",
+  "transition": {
+    "cut": "قطع مباشر",
+    "fade": "ظهور تدريجي",
+    "slide": "انزلاق للداخل",
+    "zoom": "تقريب تدريجي"
+  },
+  "needsRender": "هذه الخطة فقط، ولا يمكن إنتاج الفيديو نفسه حاليًا."
+}

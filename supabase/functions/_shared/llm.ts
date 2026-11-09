@@ -1,4 +1,5 @@
 import Anthropic from "npm:@anthropic-ai/sdk@1.3.0";
+import { buildUserContent, type Attachment } from "./studio/brandai.ts";
 
 // Cheap model for classifying chats at volume; strongest model for customer-facing replies.
 export const CLASSIFIER_MODEL = "claude-haiku-5-5";
@@ -28,13 +29,15 @@ export async function jsonCompletion(opts: {
   schema: Record<string, unknown>;
   effort: "low" | "medium" | "high";
   maxTokens?: number;
+  /** Optional PDF or image shown to the model before `user`. */
+  attachment?: Attachment;
 }): Promise<string | null> {
   client ??= new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY") });
   const params: Anthropic.MessageCreateParamsNonStreaming = {
     model: opts.model,
     max_tokens: opts.maxTokens ?? 2048,
     system: opts.system,
-    messages: [{ role: "user", content: opts.user }],
+    messages: [{ role: "user", content: buildUserContent(opts.user, opts.attachment) as Anthropic.MessageParam["content"] }],
     output_config: { effort: opts.effort, format: { type: "json_schema", schema: opts.schema } },
   };
   try {

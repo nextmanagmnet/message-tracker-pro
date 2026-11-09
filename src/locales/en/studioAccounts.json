@@ -1,1 +1,25 @@
-{}
+{
+  "title": "Accounts",
+  "explainerTitle": "How posting works right now",
+  "explainer": "Until the platform approves our app you download and post yourself. Studio prepares the image and the caption, you download them and publish from your own phone. Once approval comes through, you will be able to connect your account and posts will go out automatically.",
+  "connected": "Your accounts",
+  "none": "No accounts connected yet.",
+  "connect": "Connect {{platform}}",
+  "connectTitle": "Connect an account",
+  "platforms": { "instagram": "Instagram", "facebook": "Facebook", "tiktok": "TikTok" },
+  "status": {
+    "connected": "Connected",
+    "needs_reconnect": "Needs reconnecting",
+    "pending_approval": "Waiting for approval",
+    "revoked": "Disconnected"
+  },
+  "waiting": "{{platform}} connection is waiting for platform approval of our app. For now, download your posts and publish them yourself.",
+  "connectFailed": "Could not start the connection. Please try again.",
+  "disconnect": "Disconnect",
+  "confirmTitle": "Disconnect this account?",
+  "confirmBody": "Studio will forget the connection to {{name}}. Your posts are not deleted. You can connect again any time.",
+  "cancel": "Cancel",
+  "disconnected": "Account disconnected",
+  "disconnectFailed": "Could not disconnect. Please try again.",
+  "unnamed": "Unnamed account"
+}

@@ -1,3 +1,4 @@
+import { callerClient } from "../_shared/studio/caller.ts";
 import { corsHeaders, json } from "../_shared/cron.ts";
 import { authorizeAgencyAdmin } from "../_shared/auth.ts";
 import { withCors } from "../_shared/cors.ts";
@@ -36,7 +37,7 @@ Deno.serve(
         .maybeSingle();
       if (!brand) return json({ error: "Brand not found" }, 404);
 
-      const { data: job, error: reserveErr } = await supabase.rpc("studio_reserve_credits", {
+      const { data: job, error: reserveErr } = await callerClient(req).rpc("studio_reserve_credits", {
         p_agency: agencyId,
         p_kind: "strategy",
         p_quality: "best",

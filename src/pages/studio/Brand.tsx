@@ -8,7 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { StrategyView } from "@/components/studio/StrategyView";
 import { ColorPicker, FileUpload, Loading, NotReady, SetupLink, ToneChips } from "@/components/studio/StudioBits";
-import { fromBrand, saveBrandRow, uploadBrandFile, useStudioBrand } from "@/components/studio/useStudioBrand";
+import { fromBrand, saveBrandRow, toRow, uploadBrandFile, useStudioBrand } from "@/components/studio/useStudioBrand";
+import { DirectionPicker } from "@/components/studio/brandai/DirectionPicker";
+import { GuidelineReader } from "@/components/studio/brandai/GuidelineReader";
+import { withBrandFonts } from "@/modules/studio/brandai";
 import { emptySetup, type SetupState } from "@/modules/studio/setup";
 
 const Brand = () => {
@@ -43,7 +46,7 @@ const Brand = () => {
   const patch = (p: Partial<SetupState>) => setS((x) => ({ ...x, ...p }));
 
   const save = async (state = s, n = notes) => {
-    await saveBrandRow(agencyId, brand.id, state, { notes: n.trim() || null });
+    await saveBrandRow(agencyId, brand.id, state, { ...withBrandFonts(brand.fonts, toRow(state)), notes: n.trim() || null });
     await refetch();
   };
 
@@ -73,6 +76,12 @@ const Brand = () => {
     }
   };
 
+  const ai = {
+    agencyId, brandId: brand.id, state: s, fonts: brand.fonts, extra: { notes: notes.trim() || null },
+    ensureBrand: async () => brand.id,
+    onApplied: (ns: SetupState) => { setS(ns); refetch(); },
+  };
+
   return (
     <DashboardLayout title={title}>
       <div className="max-w-2xl mx-auto space-y-8 pb-10">
@@ -86,6 +95,10 @@ const Brand = () => {
         <Button size="lg" className="h-12 px-8" disabled={busy === "save" || !s.name.trim()} onClick={onSave}>
           {busy === "save" && <Loader2 className="w-4 h-4 me-2 animate-spin" />}{t("save")}
         </Button>
+
+        <hr />
+        <DirectionPicker {...ai} />
+        {s.guidelinePath && <GuidelineReader {...ai} />}
 
         <hr />
         <h2 className="text-2xl font-bold">{t("strategyTitle")}</h2>

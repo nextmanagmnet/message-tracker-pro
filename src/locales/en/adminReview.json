@@ -1,1 +1,25 @@
-{}
+{
+  "title": "Review queue",
+  "subtitle": "Check posts before the customer sees them",
+  "capacity_one": "{{count}} pending, about {{hours}} hours of review (assumes {{rate}} h per premium customer per month)",
+  "capacity_other": "{{count}} pending, about {{hours}} hours of review (assumes {{rate}} h per premium customer per month)",
+  "loading": "Loading...",
+  "loadFailed": "Could not load the queue.",
+  "empty": "Nothing waiting for review.",
+  "saveFailed": "Could not save the decision.",
+  "approved": "Approved. The customer can now see this post.",
+  "changesSent": "Changes requested. The customer will see your note.",
+  "approve": "Approve",
+  "requestChanges": "Request changes",
+  "sendChanges": "Send request",
+  "cancel": "Cancel",
+  "noteLabel": "Note for the customer",
+  "notePlaceholder": "What should change? (required)",
+  "reviewer": "Reviewer: {{name}}",
+  "sla": {
+    "justNow": "Just now",
+    "minutes": "Waiting {{n}} min",
+    "hours": "Waiting {{n}} h",
+    "days": "Waiting {{n}} days"
+  }
+}

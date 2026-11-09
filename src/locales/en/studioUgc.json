@@ -1,1 +1,18 @@
-{}
+{
+  "consentTitle": "Permission to use a person's likeness",
+  "consentIntro": "Before an AI presenter can look like a real person, that person must agree.",
+  "subjectName": "Full name of the person",
+  "relation": "Who are they to this business?",
+  "relations": { "owner": "Owner", "employee": "Employee", "model": "Model", "customer": "Customer" },
+  "photos": "Photos of the person (up to {{max}})",
+  "draftBadge": "DRAFT — needs lawyer review",
+  "consentText": "I confirm that the person named above has agreed that their photos and likeness may be used to create AI-generated presenter videos for this business. I understand they can withdraw this permission at any time, and that videos will be labelled as AI-generated.",
+  "tick": "I have read this and the person has agreed",
+  "cancel": "Cancel",
+  "sign": "Save permission",
+  "pickerLabel": "Choose a presenter",
+  "noCharacter": "No saved person (generic AI presenter)",
+  "noCharacters": "No saved people yet.",
+  "revoked": "Permission withdrawn",
+  "loadFailed": "Could not load saved people."
+}

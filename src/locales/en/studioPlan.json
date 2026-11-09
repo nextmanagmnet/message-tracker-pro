@@ -1,1 +1,46 @@
-{}
+{
+  "title": "Plan & credits",
+  "currentPlan": "Your plan",
+  "noPlanTitle": "No plan yet",
+  "noPlanBody": "You don't have a plan yet. Contact us and we will set one up for you.",
+  "perMonth": "per month",
+  "creditsLeft": "Credits left",
+  "creditsHint": "Credits are used each time Studio creates something for you.",
+  "lowTitle": "Your credits are almost gone",
+  "lowBody": "You have fewer credits than the cheapest thing costs. Contact us to get more.",
+  "usageTitle": "This month",
+  "usageEmpty": "Nothing yet this month.",
+  "recentTitle": "Latest activity",
+  "recentEmpty": "No activity yet.",
+  "reason": {
+    "plan_grant": "Credits from your plan",
+    "purchase": "Credits you added",
+    "reserve": "Used for creating",
+    "refund": "Returned (something failed)",
+    "adjustment": "Adjustment by our team"
+  },
+  "times": "{{count}} times",
+  "costsTitle": "What costs what",
+  "colWhat": "What",
+  "fast": "Fast",
+  "best": "Best",
+  "kind": {
+    "strategy": "Content plan",
+    "image": "Image post",
+    "carousel": "Carousel post",
+    "video": "Video",
+    "ugc": "Creator-style video"
+  },
+  "plansTitle": "Available plans",
+  "plansEmpty": "No plans are listed right now. Contact us.",
+  "current": "Your plan",
+  "askSwitch": "Ask to switch",
+  "dialogTitle": "Contact us",
+  "dialogBody": "Copy this message and send it to us. We will get back to you.",
+  "copy": "Copy message",
+  "copied": "Copied",
+  "copyFailed": "Could not copy. Select the text and copy it by hand.",
+  "message": "Hello, I would like to switch my Studio plan to \"{{plan}}\". My account: {{agency}}.",
+  "close": "Close",
+  "loadFailed": "We could not load your plan right now. Please try again in a moment."
+}

@@ -23,5 +23,24 @@
     "saveFailed": "Could not save. Please try again.",
     "saved": "Saved",
     "deactivateHint": "Inactive plans stay with customers who already have them, but can't be given to new ones."
+  },
+  "customers": {
+    "studioCredits": "Studio credits",
+    "grant": "Grant credits",
+    "amount": "Amount",
+    "reason": "Reason",
+    "reasons": {
+      "plan_grant": "Plan grant",
+      "purchase": "Purchase",
+      "adjustment": "Adjustment"
+    },
+    "adjustmentHint": "Only an adjustment can be negative.",
+    "invalidAmount": "Enter a whole number (not zero).",
+    "granted": "Credits updated",
+    "grantFailed": "Could not update credits. Please try again.",
+    "cancel": "Cancel",
+    "submit": "Confirm",
+    "plan": "Plan",
+    "noPlan": "No plan"
   }
 }

@@ -1,1 +1,16 @@
-{}
+{
+  "total": "{{count}} s in total",
+  "scenesCount_one": "{{count}} scene",
+  "scenesCount_other": "{{count}} scenes",
+  "scene": "Scene {{n}}",
+  "seconds": "{{count}} s",
+  "voiceover": "Voiceover",
+  "noText": "Scene without text",
+  "transition": {
+    "cut": "Straight cut",
+    "fade": "Fade in",
+    "slide": "Slide in",
+    "zoom": "Zoom in"
+  },
+  "needsRender": "This is the plan only. The video itself cannot be made yet."
+}

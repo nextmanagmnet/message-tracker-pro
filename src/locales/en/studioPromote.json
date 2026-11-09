@@ -1,1 +1,50 @@
-{}
+{
+  "title": "Promote this post",
+  "intro": "Send a request to our ads team. Nothing is spent when you send it.",
+  "platform": "Where should it run?",
+  "platforms": { "tiktok": "TikTok", "meta": "Instagram and Facebook" },
+  "goal": "What do you want?",
+  "goals": { "messages": "More messages", "traffic": "More visits", "awareness": "More people see it" },
+  "audience": "Who should see it?",
+  "country": "Country code (for example LB)",
+  "cities": "Cities (optional, separate with commas)",
+  "ageFrom": "Age from",
+  "ageTo": "Age to",
+  "gender": "Who",
+  "genders": { "all": "Everyone", "female": "Women", "male": "Men" },
+  "budget": "Daily budget",
+  "perDay": "{{amount}} per day",
+  "days": "For how many days",
+  "daysValue": "{{count}} days",
+  "total": "Total you could spend",
+  "totalNote": "This is the most you would spend, {{daily}} a day for {{days}} days.",
+  "estimate": "Estimate",
+  "reachTitle": "People who may see it",
+  "reachRange": "about {{low}} to {{high}} people",
+  "reachBucket": {
+    "small": "A small group, good for a local test.",
+    "medium": "A medium group, like a neighbourhood or a small town.",
+    "large": "A large group, like a big city."
+  },
+  "reachDisclaimer": "A rough guess only, based on an assumption and not on your real results. Real numbers can be lower or higher.",
+  "consent": "I understand this will spend money from my ad account only after the ads team confirms.",
+  "send": "Send request",
+  "sending": "Sending...",
+  "cancel": "Close",
+  "errors": {
+    "country": "Enter a two-letter country code, like LB.",
+    "cities": "Check the cities: up to 10, each one named.",
+    "age": "Ages must be between 13 and 65, and the first must not be higher than the second.",
+    "gender": "Choose who should see it.",
+    "budget": "Pick a daily budget between 1 and 1000 dollars.",
+    "days": "Pick between 1 and 90 days.",
+    "send": "We could not send your request. Please try again.",
+    "notReady": "Promotion requests are not available yet."
+  },
+  "done": {
+    "title": "Request sent",
+    "body": "Our ads team will review it and contact you before anything runs. No money has been spent.",
+    "direct": "You also have the Ads app. You can set up this campaign yourself there.",
+    "open": "Open the campaign launcher"
+  }
+}

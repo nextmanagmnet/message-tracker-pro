@@ -1,1 +1,35 @@
-{}
+{
+  "dir": {
+    "intro": "Not sure what your brand should look like? We will suggest three styles. Pick the one that feels right.",
+    "make": "Show me 3 ideas",
+    "again": "Show me 3 different ideas",
+    "making": "Thinking up ideas...",
+    "need": "Fill in what your business does and a few vibe words first.",
+    "use": "Use this",
+    "saving": "Saving...",
+    "used": "Saved to your brand",
+    "fonts": "Fonts: {{heading}} and {{body}}",
+    "failed": "We could not make ideas right now. Your credits were returned. Try again.",
+    "noCredits": "You do not have enough credits for this.",
+    "saveFailed": "Could not save. Try again."
+  },
+  "gl": {
+    "intro": "We can read your brand guide and fill in the colors, fonts and tone for you. You check everything before it is saved.",
+    "read": "Read my brand guide",
+    "reading": "Reading your guide...",
+    "need": "Upload your brand guide first.",
+    "reviewHint": "This is what we found. Fix anything that is wrong. Empty fields were not in your guide.",
+    "colors": "Colors",
+    "noColors": "No colors found in the guide.",
+    "headingFont": "Heading font",
+    "bodyFont": "Text font",
+    "tone": "How the brand speaks",
+    "dos": "Do (one per line)",
+    "donts": "Do not (one per line)",
+    "save": "Looks right, save it",
+    "saved": "Saved to your brand",
+    "failed": "We could not read that file. Your credits were returned. Try again.",
+    "noCredits": "You do not have enough credits for this.",
+    "saveFailed": "Could not save. Try again."
+  }
+}

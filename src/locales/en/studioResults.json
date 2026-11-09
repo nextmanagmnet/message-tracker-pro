@@ -1,1 +1,69 @@
-{}
+{
+  "title": "Results",
+  "intro": "Tell us how your posts did and we will learn what works for your business.",
+  "noBrand": "Set up your brand first, then your results will show here.",
+  "startSetup": "Set up my brand",
+  "noPosts": "No posts yet. Once you approve or publish posts, add their numbers here.",
+  "untitled": "Untitled post",
+  "score": "{{n}} points",
+  "whatWorks": "What is working",
+  "notEnough": {
+    "title": "Not enough posts yet to say what works",
+    "body": "We have numbers for {{have}} posts. Add numbers for at least {{need}} so we do not guess from just a few."
+  },
+  "noClearWinner": "Nothing stands out yet. Your posts are doing about the same, so we will keep mixing it up.",
+  "more": "{{what}} got more results than your other posts. We will make more of them.",
+  "moreNote": "About {{pct}}% better, from {{n}} posts.",
+  "less": "{{what}} got fewer results than your other posts. We will make fewer of them.",
+  "lessNote": "About {{pct}}% lower, from {{n}} posts.",
+  "trend": "Week by week",
+  "trendLabel": "Results score for each week, oldest to newest",
+  "top": "Best posts",
+  "bottom": "Weakest posts",
+  "yourPosts": "Your posts",
+  "addNumbers": "Add numbers",
+  "updateNumbers": "Update numbers",
+  "saveFailed": "Could not save. Please try again.",
+  "fields": {
+    "views": "Views", "reach": "People reached", "likes": "Likes", "comments": "Comments",
+    "saves": "Saves", "shares": "Shares", "chats": "Chats started", "orders": "Orders"
+  },
+  "trait": {
+    "format": { "image": "Single pictures", "carousel": "Carousels", "video": "Videos", "ugc": "Customer-style videos", "story": "Stories" },
+    "hook": { "question": "Posts that open with a question", "number": "Posts that open with a number", "offer": "Posts that open with an offer", "plain": "Posts that open with a plain statement" },
+    "day": { "sun": "Posts on Sunday", "mon": "Posts on Monday", "tue": "Posts on Tuesday", "wed": "Posts on Wednesday", "thu": "Posts on Thursday", "fri": "Posts on Friday", "sat": "Posts on Saturday" },
+    "hour": { "morning": "Morning posts", "afternoon": "Afternoon posts", "evening": "Evening posts", "night": "Late-night posts" },
+    "length": { "short": "Short captions", "medium": "Medium captions", "long": "Long captions" },
+    "tags": { "none": "Posts without hashtags", "few": "Posts with a few hashtags", "many": "Posts with many hashtags" }
+  },
+  "add": {
+    "title": "Add numbers",
+    "hint": "fill in what you know and leave the rest empty.",
+    "empty": "Type at least one number.",
+    "badNumber": "Whole numbers only",
+    "save": "Save numbers",
+    "saved": "Numbers saved"
+  },
+  "import": {
+    "open": "Import numbers",
+    "title": "Import numbers from a file",
+    "pasteHint": "Export your numbers as a CSV file, open it, and paste everything here. The first line must be the column names.",
+    "mapHint": "Tell us what each column is. We guessed, please check.",
+    "next": "Next",
+    "back": "Back",
+    "tooShort": "Paste the column names and at least one row.",
+    "skip": "Ignore this column",
+    "postColumn": "Which post (title or caption)",
+    "summary": "{{ok}} rows ready, {{bad}} with a problem (those are skipped).",
+    "line": "Row {{line}}",
+    "numbers": "numbers",
+    "problem": { "noMatch": "no matching post", "badNumber": "a number is not valid", "noNumbers": "no numbers in this row" },
+    "err": {
+      "noPostColumn": "Choose which column says which post it is.",
+      "noMetricColumn": "Choose at least one column with numbers.",
+      "duplicate": "Each kind can only be used for one column."
+    },
+    "save": "Save numbers",
+    "saved": "Saved numbers for {{count}} posts"
+  }
+}
