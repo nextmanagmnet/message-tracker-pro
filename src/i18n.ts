@@ -37,6 +37,30 @@ import enAdmin from "./locales/en/admin.json";
 import arAdmin from "./locales/ar/admin.json";
 import enStudioCore from "./locales/en/studioCore.json";
 import arStudioCore from "./locales/ar/studioCore.json";
+import enStudioWeek from "./locales/en/studioWeek.json";
+import arStudioWeek from "./locales/ar/studioWeek.json";
+import enStudioCreate from "./locales/en/studioCreate.json";
+import arStudioCreate from "./locales/ar/studioCreate.json";
+import enStudioLibrary from "./locales/en/studioLibrary.json";
+import arStudioLibrary from "./locales/ar/studioLibrary.json";
+import enStudioResults from "./locales/en/studioResults.json";
+import arStudioResults from "./locales/ar/studioResults.json";
+import enStudioAccounts from "./locales/en/studioAccounts.json";
+import arStudioAccounts from "./locales/ar/studioAccounts.json";
+import enStudioPlan from "./locales/en/studioPlan.json";
+import arStudioPlan from "./locales/ar/studioPlan.json";
+import enStudioVideo from "./locales/en/studioVideo.json";
+import arStudioVideo from "./locales/ar/studioVideo.json";
+import enStudioUgc from "./locales/en/studioUgc.json";
+import arStudioUgc from "./locales/ar/studioUgc.json";
+import enStudioPromote from "./locales/en/studioPromote.json";
+import arStudioPromote from "./locales/ar/studioPromote.json";
+import enStudioBrandAi from "./locales/en/studioBrandAi.json";
+import arStudioBrandAi from "./locales/ar/studioBrandAi.json";
+import enAdminReview from "./locales/en/adminReview.json";
+import arAdminReview from "./locales/ar/adminReview.json";
+import enAdminUsage from "./locales/en/adminUsage.json";
+import arAdminUsage from "./locales/ar/adminUsage.json";
 
 export type Language = "en" | "ar";
 
@@ -68,6 +92,18 @@ i18n.use(initReactI18next).init({
       studioBrand: enStudioBrand,
       admin: enAdmin,
       studioCore: enStudioCore,
+      studioWeek: enStudioWeek,
+      studioCreate: enStudioCreate,
+      studioLibrary: enStudioLibrary,
+      studioResults: enStudioResults,
+      studioAccounts: enStudioAccounts,
+      studioPlan: enStudioPlan,
+      studioVideo: enStudioVideo,
+      studioUgc: enStudioUgc,
+      studioPromote: enStudioPromote,
+      studioBrandAi: enStudioBrandAi,
+      adminReview: enAdminReview,
+      adminUsage: enAdminUsage,
       features: enFeatures,
       landing: enLanding,
       agencylinks: enAgencyLinks,
@@ -88,6 +124,18 @@ i18n.use(initReactI18next).init({
       studioBrand: arStudioBrand,
       admin: arAdmin,
       studioCore: arStudioCore,
+      studioWeek: arStudioWeek,
+      studioCreate: arStudioCreate,
+      studioLibrary: arStudioLibrary,
+      studioResults: arStudioResults,
+      studioAccounts: arStudioAccounts,
+      studioPlan: arStudioPlan,
+      studioVideo: arStudioVideo,
+      studioUgc: arStudioUgc,
+      studioPromote: arStudioPromote,
+      studioBrandAi: arStudioBrandAi,
+      adminReview: arAdminReview,
+      adminUsage: arAdminUsage,
       features: arFeatures,
       landing: arLanding,
       agencylinks: arAgencyLinks,
@@ -111,6 +159,18 @@ i18n.use(initReactI18next).init({
     "studioBrand",
     "studioCore",
     "admin",
+    "studioWeek",
+    "studioCreate",
+    "studioLibrary",
+    "studioResults",
+    "studioAccounts",
+    "studioPlan",
+    "studioVideo",
+    "studioUgc",
+    "studioPromote",
+    "studioBrandAi",
+    "adminReview",
+    "adminUsage",
     "features",
     "landing",
     "agencylinks",

@@ -1,7 +1,9 @@
 {
   "nav": {
     "customers": "Customers",
-    "plans": "Plans"
+    "plans": "Plans",
+    "review": "Review queue",
+    "usage": "Usage & cost"
   },
   "plans": {
     "subtitle": "Set up the plans customers can be put on, for each module.",

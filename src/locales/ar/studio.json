@@ -1,11 +1,29 @@
 {
-  "nav": { "home": "الرئيسية", "setup": "الإعداد", "brand": "الهوية البصرية" },
+  "nav": {
+    "home": "الرئيسية",
+    "setup": "الإعداد",
+    "brand": "الهوية البصرية",
+    "week": "هذا الأسبوع",
+    "calendar": "التقويم",
+    "create": "إنشاء",
+    "library": "المكتبة",
+    "results": "النتائج",
+    "accounts": "الحسابات",
+    "plan": "الخطة والرصيد"
+  },
   "title": "ستوديو",
   "notReadyTitle": "ستوديو لم يُجهَّز بعد",
   "notReadyBody": "نحن نجهّز هذا القسم لحسابك. حاول مرة أخرى قريباً.",
   "loadFailed": "حدث خطأ ما",
   "loadFailedBody": "لم نتمكن من تحميل الصفحة. حدّث الصفحة وحاول مرة أخرى.",
-  "tones": { "friendly": "ودود", "professional": "رسمي", "playful": "مرح", "luxury": "فاخر", "warm": "دافئ", "bold": "جريء" },
+  "tones": {
+    "friendly": "ودود",
+    "professional": "رسمي",
+    "playful": "مرح",
+    "luxury": "فاخر",
+    "warm": "دافئ",
+    "bold": "جريء"
+  },
   "pickColor": "اختر لوناً",
   "addColor": "أضف لوناً",
   "remove": "حذف",

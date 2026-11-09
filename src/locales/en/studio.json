@@ -1,11 +1,29 @@
 {
-  "nav": { "home": "Home", "setup": "Setup", "brand": "Brand kit" },
+  "nav": {
+    "home": "Home",
+    "setup": "Setup",
+    "brand": "Brand kit",
+    "week": "This week",
+    "calendar": "Calendar",
+    "create": "Create",
+    "library": "Library",
+    "results": "Results",
+    "accounts": "Accounts",
+    "plan": "Plan & credits"
+  },
   "title": "Studio",
   "notReadyTitle": "Studio is not set up yet",
   "notReadyBody": "This part is being prepared for your account. Please check back soon.",
   "loadFailed": "Something went wrong",
   "loadFailedBody": "We could not load your page. Please refresh and try again.",
-  "tones": { "friendly": "Friendly", "professional": "Professional", "playful": "Playful", "luxury": "Luxury", "warm": "Warm", "bold": "Bold" },
+  "tones": {
+    "friendly": "Friendly",
+    "professional": "Professional",
+    "playful": "Playful",
+    "luxury": "Luxury",
+    "warm": "Warm",
+    "bold": "Bold"
+  },
   "pickColor": "Pick a color",
   "addColor": "Add color",
   "remove": "Remove",
