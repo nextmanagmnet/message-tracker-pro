@@ -2,8 +2,17 @@
   "title": "Library",
   "notSetUp": "Set up your brand first, then everything we make for you will appear here.",
   "all": "All",
-  "kinds": { "image": "Image", "carousel": "Carousel", "video": "Video", "ugc": "UGC video" },
-  "approval": { "all": "Any status", "yes": "Approved", "no": "Not approved" },
+  "kinds": {
+    "image": "Image",
+    "carousel": "Carousel",
+    "video": "Video",
+    "ugc": "UGC video"
+  },
+  "approval": {
+    "all": "Any status",
+    "yes": "Approved",
+    "no": "Not approved"
+  },
   "filterKind": "Filter by type",
   "filterApproval": "Filter by approval",
   "from": "From",
@@ -24,5 +33,8 @@
   "loadFailed": "We could not load your library.",
   "retry": "Try again",
   "loadMore": "Load more",
-  "loadMoreFailed": "Could not load more. Please try again."
+  "loadMoreFailed": "Could not load more. Please try again.",
+  "promote": "Promote",
+  "promoteNoPost": "Add this picture to a post first, then you can promote it.",
+  "promoteFailed": "Could not open promotion. Please try again."
 }

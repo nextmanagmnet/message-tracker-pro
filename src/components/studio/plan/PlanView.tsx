@@ -12,17 +12,22 @@ import {
 } from "@/modules/studio/plan";
 import type { Plan } from "./usePlanData";
 
-type Props = { agencyName: string; plans: Plan[]; current: Plan | null; balance: number | null; entries: CreditEntry[]; costs: CreditCost[] };
+type Props = {
+  agencyName: string; plans: Plan[]; current: Plan | null; balance: number | null;
+  entries: CreditEntry[]; costs: CreditCost[]; lastGrantAt: string | null;
+};
 
 const KINDS = ["strategy", "image", "carousel", "video", "ugc"];
 
-export function PlanView({ agencyName, plans, current, balance, entries, costs }: Props) {
+export function PlanView({ agencyName, plans, current, balance, entries, costs, lastGrantAt }: Props) {
   const { t, i18n } = useTranslation("studioPlan");
   const lang = i18n.language?.startsWith("ar") ? "ar" : "en";
   const num = new Intl.NumberFormat(lang);
   const [ask, setAsk] = useState<Plan | null>(null);
   const month = groupByReason(thisMonth(entries));
   const price = (p: Plan) => (p.price_usd == null ? null : `${formatPrice(p.price_usd, lang)} ${t("perMonth")}`);
+  const included = (p: Plan) =>
+    p.monthly_credits ? t("includedCredits", { n: num.format(p.monthly_credits) }) : null;
   const message = ask ? t("message", { plan: ask.name, agency: agencyName }) : "";
 
   // ponytail: ask-to-switch only copies text, no table stores requests yet (TODO: save the request once one exists)
@@ -53,6 +58,10 @@ export function PlanView({ agencyName, plans, current, balance, entries, costs }
             <>
               <p className="text-2xl font-semibold mt-1">{current.name}</p>
               {price(current) && <p className="text-muted-foreground">{price(current)}</p>}
+              {included(current) && <p className="text-sm mt-2">{included(current)}</p>}
+              {lastGrantAt && (
+                <p className="text-sm text-muted-foreground mt-1">{t("lastGrant", { date: formatDate(lastGrantAt, lang) })}</p>
+              )}
             </>
           ) : (
             <>
@@ -134,6 +143,7 @@ export function PlanView({ agencyName, plans, current, balance, entries, costs }
                 <div>
                   <p className="text-lg font-semibold">{p.name}</p>
                   {price(p) && <p className="text-muted-foreground">{price(p)}</p>}
+                  {included(p) && <p className="text-sm mt-1">{included(p)}</p>}
                 </div>
                 {current?.id === p.id
                   ? <p className="text-sm font-medium text-primary">{t("current")}</p>

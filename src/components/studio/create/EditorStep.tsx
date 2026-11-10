@@ -5,12 +5,12 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Chip } from "@/components/studio/StudioBits";
 import { signedUrl, type StudioBrand } from "@/components/studio/useStudioBrand";
-import { db } from "@/hooks/useModules";
 import { supabase } from "@/integrations/supabase/client";
-import { inlineImage } from "@/modules/studio/create";
+import { inlineImage, parseCreateError } from "@/modules/studio/create";
+import { addPostFromAsset, saveAsset } from "@/modules/studio/saveAsset";
+import { weekStartOf } from "@/modules/studio/week";
 import { CANVAS_PRESETS, PostPreview, renderPostSvg, svgToPngBlob, type CanvasPreset, type PostSpec } from "@/modules/studio/renderer";
 
 const CANVASES = Object.keys(CANVAS_PRESETS) as CanvasPreset[];
@@ -27,6 +27,9 @@ export const EditorStep = ({ agencyId, brand, bgUrl, onBack }: Props) => {
   const [bg, setBg] = useState<string | undefined>();
   const [logo, setLogo] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
+  const [assetId, setAssetId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState(false);
 
   // The PNG exporter cannot load external images, so both are inlined as data: URIs up front.
   useEffect(() => {
@@ -59,25 +62,45 @@ export const EditorStep = ({ agencyId, brand, bgUrl, onBack }: Props) => {
       const up = await supabase.storage.from("studio-brand").upload(path, blob, { contentType: "image/png" });
       if (up.error) throw up.error;
       const { headline: h, subline: s, cta: c } = spec;
-      const ins = await db.from("studio_assets").insert({
-        agency_id: agencyId, kind: "image", storage_path: path, approved: false,
-        meta: { spec: { canvas, headline: h, subline: s, cta: c } },
-      });
-      if (ins.error) {
-        // Members may not hold INSERT on studio_assets yet: hand the picture over anyway.
+      try {
+        setAssetId(await saveAsset(agencyId, path, "image", { spec: { canvas, headline: h, subline: s, cta: c } }));
+        setAdded(false);
+        toast.success(t("saved"));
+      } catch {
+        // The library row failed after the upload worked: hand the picture over anyway.
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
         a.download = "post.png";
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
         toast.warning(t("savedLocalOnly"));
-      } else toast.success(t("saved"));
+      }
     } catch {
       toast.error(t("saveFailed"));
     } finally {
       setSaving(false);
     }
   };
+
+  const addToWeek = async () => {
+    if (!assetId || !brand) return;
+    setAdding(true);
+    try {
+      await addPostFromAsset({
+        agencyId, brandId: brand.id, assetId, format: canvas === "story" ? "story" : "image",
+        caption: subline.trim(), headline: headline.trim(), cta: cta.trim(), weekStart: weekStartOf(new Date()),
+      });
+      setAdded(true);
+      toast.success(t("addedToWeek"));
+    } catch (e) {
+      toast.error(t(parseCreateError(e) === "forbidden" ? "errForbidden" : "addFailed"));
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  // Editing after a save makes the saved picture stale; the user saves again before adding it.
+  const edit = <T,>(set: (v: T) => void) => (v: T) => { set(v); setAssetId(null); setAdded(false); };
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
@@ -91,26 +114,31 @@ export const EditorStep = ({ agencyId, brand, bgUrl, onBack }: Props) => {
       </div>
       <div className="space-y-3">
         <Input value={headline} maxLength={80} placeholder={t("headline")} aria-label={t("headline")} className="h-14 text-lg"
-          onChange={(e) => setHeadline(e.target.value)} />
+          onChange={(e) => edit(setHeadline)(e.target.value)} />
         <Input value={subline} maxLength={140} placeholder={t("subline")} aria-label={t("subline")} className="h-14 text-lg"
-          onChange={(e) => setSubline(e.target.value)} />
+          onChange={(e) => edit(setSubline)(e.target.value)} />
         <Input value={cta} maxLength={30} placeholder={t("cta")} aria-label={t("cta")} className="h-14 text-lg"
-          onChange={(e) => setCta(e.target.value)} />
+          onChange={(e) => edit(setCta)(e.target.value)} />
       </div>
       <div className="space-y-2">
         <p className="font-medium">{t("canvasLabel")}</p>
         <div className="flex flex-wrap gap-2">
-          {CANVASES.map((c) => <Chip key={c} active={canvas === c} onClick={() => setCanvas(c)}>{t(`canvas.${c}`)}</Chip>)}
+          {CANVASES.map((c) => <Chip key={c} active={canvas === c} onClick={() => edit(setCanvas)(c)}>{t(`canvas.${c}`)}</Chip>)}
         </div>
       </div>
       <div className="flex flex-col gap-3">
         <Button size="lg" className="h-16 text-xl" disabled={saving || !headline.trim() || !bg} onClick={save}>
           {saving ? <><Loader2 className="w-5 h-5 animate-spin me-2" />{t("saving")}</> : t("savePng")}
         </Button>
-        {/* TODO: wire to the posts agent's RPC once it exists; nothing is written to studio_posts from here. */}
-        <Button size="lg" variant="outline" className="h-14 text-lg gap-2" disabled>
-          {t("addToWeek")} <Badge variant="secondary">{t("addToWeekSoon")}</Badge>
-        </Button>
+        {assetId && (added ? (
+          <Button asChild size="lg" variant="outline" className="h-14 text-lg">
+            <Link to="/studio/week">{t("openWeek")}</Link>
+          </Button>
+        ) : (
+          <Button size="lg" variant="outline" className="h-14 text-lg" disabled={adding || !brand} onClick={addToWeek}>
+            {adding && <Loader2 className="w-5 h-5 animate-spin me-2" />}{t("addToWeek")}
+          </Button>
+        ))}
         <Button variant="ghost" size="lg" onClick={onBack}>{t("back")}</Button>
       </div>
     </div>

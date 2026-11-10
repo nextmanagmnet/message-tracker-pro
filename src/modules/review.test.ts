@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateHours, inSample, orderQueue, slaLabel, stableHash } from "./review";
+import { estimateHours, filterQueue, inSample, nextId, orderQueue, parsePct, slaLabel, stableHash } from "./review";
 
 describe("review logic", () => {
   it("hash is stable", () => expect(stableHash("TEST-1")).toBe(stableHash("TEST-1")));
@@ -28,6 +28,30 @@ describe("review logic", () => {
     expect(slaLabel("2026-01-10T00:00:00Z", now)).toMatchObject({ key: "hours", n: 12, late: false });
     expect(slaLabel("2026-01-09T06:00:00Z", now)).toMatchObject({ key: "hours", late: true });
     expect(slaLabel("2026-01-05T12:00:00Z", now)).toMatchObject({ key: "days", n: 5 });
+  });
+  it("filters by kind", () => {
+    const items = [
+      { id: "a", kind: "premium" as const },
+      { id: "b", kind: "sample" as const },
+    ];
+    expect(filterQueue(items, "all")).toHaveLength(2);
+    expect(filterQueue(items, "premium").map((x) => x.id)).toEqual(["a"]);
+    expect(filterQueue(items, "sample").map((x) => x.id)).toEqual(["b"]);
+  });
+  it("next item after a decision", () => {
+    expect(nextId(["a", "b", "c"], "b")).toBe("c");
+    expect(nextId(["a", "b", "c"], "c")).toBe("b");
+    expect(nextId(["a"], "a")).toBeNull();
+    expect(nextId(["a", "b"], "x")).toBe("a");
+    expect(nextId([], "x")).toBeNull();
+  });
+  it("parses sample percent", () => {
+    expect(parsePct("0")).toBe(0);
+    expect(parsePct(" 100 ")).toBe(100);
+    expect(parsePct("101")).toBeNull();
+    expect(parsePct("-1")).toBeNull();
+    expect(parsePct("5.5")).toBeNull();
+    expect(parsePct("")).toBeNull();
   });
   it("estimates hours", () => {
     expect(estimateHours(0)).toBe(0);

@@ -5,16 +5,28 @@
   "speak": "Speak",
   "stopSpeak": "Stop",
   "typeLabel": "What kind?",
-  "types": { "image": "Picture", "carousel": "Carousel", "video": "Video", "ugc": "Person video" },
+  "types": {
+    "image": "Picture",
+    "carousel": "Carousel",
+    "video": "Video",
+    "ugc": "Person video"
+  },
   "comingSoon": "Coming soon",
   "qualityLabel": "How good?",
-  "quality": { "fast": "Fast", "best": "Best" },
+  "quality": {
+    "fast": "Fast",
+    "best": "Best"
+  },
   "credits": "{{count}} credits",
   "balance": "You have {{count}} credits",
   "refsLabel": "Your own photos (optional, up to 5)",
   "addPhoto": "Add a photo",
   "removePhoto": "Remove photo",
-  "uploadErr": { "max": "You can add up to 5 photos.", "type": "Only PNG, JPG or WebP photos.", "size": "That photo is too big (max 8 MB)." },
+  "uploadErr": {
+    "max": "You can add up to 5 photos.",
+    "type": "Only PNG, JPG or WebP photos.",
+    "size": "That photo is too big (max 8 MB)."
+  },
   "uploadFailed": "Could not upload the photo. Try again.",
   "create": "Create",
   "creating": "Creating, please wait...",
@@ -35,7 +47,11 @@
   "subline": "Smaller text (optional)",
   "cta": "Button text (optional)",
   "canvasLabel": "Shape",
-  "canvas": { "square": "Square", "portrait": "Tall", "story": "Story" },
+  "canvas": {
+    "square": "Square",
+    "portrait": "Tall",
+    "story": "Story"
+  },
   "savePng": "Save as picture",
   "saving": "Saving...",
   "saved": "Saved to your library.",
@@ -43,7 +59,44 @@
   "saveFailed": "Could not save the picture. Try again.",
   "back": "Back",
   "addToWeek": "Add to my week",
-  "addToWeekSoon": "Coming soon",
   "needBrand": "Set up your brand first to use your colors and logo.",
-  "setupBrand": "Set up my brand"
+  "setupBrand": "Set up my brand",
+  "productLabel": "Tell us about your product",
+  "productPlaceholder": "What it is, who it is for, and why people love it",
+  "durationLabel": "How long?",
+  "durationValue": "{{n}} seconds",
+  "dialectLabel": "Which way of speaking?",
+  "dialects": {
+    "msa": "Formal Arabic",
+    "gulf": "Gulf Arabic",
+    "levantine": "Levantine Arabic",
+    "english": "English"
+  },
+  "presenterLabel": "Who presents it?",
+  "addPerson": "Add a real person (with their permission)",
+  "personSaved": "Saved. You can now pick this person.",
+  "personFailed": "Could not save the person. Try again.",
+  "errForbidden": "You do not have permission to do this. Ask the account owner.",
+  "videoReady": "Your video plan is ready",
+  "ugcReady": "Your person video script is ready",
+  "renderLater": "This is the plan only. The finished video will be made in a later step.",
+  "scriptTitle": "Script",
+  "hook": "Opening (first 3 seconds)",
+  "body": "Main part",
+  "scriptCta": "Ending call to action",
+  "aiGenerated": "AI-generated",
+  "disclosureTitle": "Before you post this",
+  "disclosureLabel": "Turn on the \"AI-generated\" label on {{platforms}}.",
+  "disclosureCaption": "Add a short note in the caption saying the video was made with AI.",
+  "disclosureNotReal": "The presenter is made by AI. Never present it as a real customer.",
+  "listSep": ", ",
+  "platforms": {
+    "instagram": "Instagram",
+    "facebook": "Facebook",
+    "tiktok": "TikTok",
+    "youtube": "YouTube"
+  },
+  "addedToWeek": "Added to this week as a draft.",
+  "addFailed": "Could not add it to your week. Try again.",
+  "openWeek": "Open my week"
 }

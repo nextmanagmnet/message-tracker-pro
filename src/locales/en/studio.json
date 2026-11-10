@@ -46,10 +46,32 @@
     "startTitle": "Let us set up your brand",
     "startBody": "A few simple questions and we will build your plan for social media.",
     "start": "Start setup",
-    "strategyReady": "Your plan is ready",
-    "setupUnfinished": "Your setup is not finished",
-    "continue": "Continue setup",
-    "viewBrand": "See my brand",
-    "next": "Next: your weekly posts are coming soon."
+    "hello": "Welcome, {{name}}",
+    "checklistTitle": "Getting started",
+    "steps": {
+      "brand": "Your brand is ready",
+      "strategy": "Your plan is ready",
+      "publish": "Connect an account, or post yourself",
+      "approved": "Approve your first post"
+    },
+    "do": {
+      "brand": "Finish my brand",
+      "strategy": "Build my plan",
+      "publish": "Connect my account",
+      "approved": "Approve my first post"
+    },
+    "downloadInstead": "I'll download and post myself",
+    "allSet": "All set. Your posts are on track.",
+    "weekTitle": "This week",
+    "weekProgress": "{{approved}} of {{total}} approved",
+    "weekEmpty": "No posts yet this week",
+    "openWeek": "Open this week",
+    "creditsTitle": "Credits left",
+    "lowCredit": "Your credits are almost gone. Add more to keep making posts.",
+    "addCredits": "Add credits",
+    "seePlan": "See my plan",
+    "create": "Create something new",
+    "themesTitle": "Your main topics",
+    "viewBrand": "See my brand"
   }
 }

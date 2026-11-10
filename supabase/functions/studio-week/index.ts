@@ -1,10 +1,13 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders, json } from "../_shared/cron.ts";
 import { authorizeAgencyAdmin } from "../_shared/auth.ts";
 import { withCors } from "../_shared/cors.ts";
 import { jsonCompletion, hasLlm, CLASSIFIER_MODEL } from "../_shared/llm.ts";
-import { buildWeekPrompt, isIsoDate, parseWeek, weekIndexFor, WEEK_SCHEMA } from "../_shared/studio/week.ts";
-import type { Strategy } from "../_shared/studio/strategy.ts";
+import { callerClient } from "../_shared/studio/caller.ts";
+import { isIsoDate } from "../_shared/studio/week.ts";
+import { generateWeek, type Complete } from "../_shared/studio/weekGen.ts";
+
+const complete: Complete = (o) =>
+  jsonCompletion({ model: CLASSIFIER_MODEL, ...o, effort: "medium", maxTokens: 8192 });
 
 // Body: { agencyId, brandId, weekStart: 'YYYY-MM-DD', regenerate?, language?: 'ar'|'en', count?: 1-7 }.
 // Drafts one week of posts for a brand. One batch = one 'strategy'/'fast' credit charge.
@@ -29,13 +32,9 @@ Deno.serve(
       const count = Math.min(7, Math.max(1, Math.trunc(Number(body.count)) || 5));
       if (!hasLlm()) return json({ error: "Post writing is not available right now" }, 503);
 
-      // The brand must belong to the caller's agency (the id alone is not trusted).
+      // The brand must belong to the caller's agency (the id alone is not trusted). Checked before any charge.
       const { data: brand } = await supabase
-        .from("studio_brands")
-        .select("id, name, tone, notes")
-        .eq("id", brandId)
-        .eq("agency_id", agencyId)
-        .maybeSingle();
+        .from("studio_brands").select("id").eq("id", brandId).eq("agency_id", agencyId).maybeSingle();
       if (!brand) return json({ error: "Brand not found" }, 404);
 
       // Idempotent per (brand, week) unless regenerate. ponytail: check-then-insert, two simultaneous calls could both pass; add a lock/unique batch id if that shows up.
@@ -50,22 +49,8 @@ Deno.serve(
         return json({ posts, existing: true });
       }
 
-      const { data: strat } = await supabase
-        .from("studio_strategies")
-        .select("id, content, created_at")
-        .eq("brand_id", brandId)
-        .eq("agency_id", agencyId)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      const strategy: Strategy | null = strat?.content?.calendar ? strat.content : null;
-      const weekIndex = strat ? weekIndexFor(weekStart, strat.created_at) : 1;
-
       // studio_reserve_credits checks auth.uid(), so it must run as the caller (the service client has no uid).
-      const caller = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
-        global: { headers: { Authorization: req.headers.get("Authorization")! } },
-      });
-      const { data: job, error: reserveErr } = await caller.rpc("studio_reserve_credits", {
+      const { data: job, error: reserveErr } = await callerClient(req).rpc("studio_reserve_credits", {
         p_agency: agencyId,
         p_kind: "strategy",
         p_quality: "fast",
@@ -77,28 +62,7 @@ Deno.serve(
       }
       jobId = job as string;
 
-      const { system, user } = buildWeekPrompt(brand, strategy, weekIndex, language, count);
-      const raw = await jsonCompletion({ model: CLASSIFIER_MODEL, system, user, schema: WEEK_SCHEMA, effort: "medium", maxTokens: 8192 });
-      if (!raw) throw new Error("model returned nothing");
-      const parsed = parseWeek(raw);
-
-      const rows = parsed.map((p) => ({
-        agency_id: agencyId,
-        brand_id: brandId,
-        strategy_id: strat?.id ?? null,
-        week_start: weekStart,
-        format: p.format,
-        title: p.title,
-        caption: p.caption,
-        hashtags: p.hashtags,
-        headline: p.headline,
-        cta: p.cta,
-        prompt: p.prompt,
-        status: "draft",
-        ai_generated: true,
-      }));
-      const { data: inserted, error: insErr } = await supabase.from("studio_posts").insert(rows).select();
-      if (insErr) throw new Error(`insert failed: ${insErr.code}`);
+      const inserted = await generateWeek(supabase, { agencyId, brandId, weekStart, language, count }, complete);
 
       // Regenerate replaces only untouched drafts and skipped posts; approved/scheduled/posted ones stay.
       if (regenerate && existing?.length) {

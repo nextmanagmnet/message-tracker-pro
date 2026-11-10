@@ -39,3 +39,7 @@ verify_jwt = false
 # Called by the WhatsApp relay with an HMAC signature (checked in code).
 [functions.studio-whatsapp]
 verify_jwt = false
+
+# Called by pg_cron with the x-cron-secret header (checked in code).
+[functions.studio-cron]
+verify_jwt = false

@@ -3,12 +3,14 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { PostPreview, type PostSpec } from "@/modules/studio/renderer";
-import { slaLabel } from "@/modules/review";
+import { Badge } from "@/components/ui/badge";
+import { slaLabel, type ReviewKind } from "@/modules/review";
 
 export type ReviewItem = {
   id: string;
   created_at: string;
   customer: string;
+  kind: ReviewKind;
   title: string;
   caption: string;
   hashtags: string[];
@@ -43,6 +45,7 @@ export function ReviewCard({
       <div className="space-y-3 min-w-0">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="font-semibold">{item.customer}</span>
+          <Badge variant={item.kind === "premium" ? "default" : "secondary"}>{t(`kind.${item.kind}`)}</Badge>
           <span className={sla.late ? "text-destructive" : "text-muted-foreground"}>
             {t(`sla.${sla.key}`, { n: sla.n })}
           </span>

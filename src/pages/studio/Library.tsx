@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Chip, NotReady } from "@/components/studio/StudioBits";
 import { LibraryCard, LibraryViewer } from "@/components/studio/library/LibraryParts";
+import { PromoteDialog } from "@/components/studio/promote/PromoteDialog";
 import { useStudioBrand } from "@/components/studio/useStudioBrand";
 import { db } from "@/hooks/useModules";
 import {
@@ -25,6 +26,7 @@ const Library = () => {
   const [state, setState] = useState<"loading" | "more" | "ready" | "error">("loading");
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [promotePost, setPromotePost] = useState<string | null>(null);
 
   const fetchPage = useCallback(async (filters: Filters, before: string | null) => {
     let q = db.from("studio_assets").select(COLS).eq("agency_id", agencyId);
@@ -74,6 +76,18 @@ const Library = () => {
     if (error) { toast.error(t("approveFailed")); return; }
     setAssets((a) => a.map((x) => (ids.includes(x.id) ? { ...x, approved: value } : x)));
     toast.success(t(value ? "approvedToast" : "unapprovedToast"));
+  };
+
+  // A promotion is tied to a post, so find the post that uses this picture.
+  const promote = async (assetId: string) => {
+    setBusy(true);
+    const { data, error } = await db.from("studio_posts").select("id").eq("agency_id", agencyId)
+      .contains("asset_ids", [assetId]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    setBusy(false);
+    if (error) { toast.error(t("promoteFailed")); return; }
+    if (!data) { toast.info(t("promoteNoPost")); return; }
+    setOpenKey(null);
+    setPromotePost(data.id as string);
   };
 
   const title = t("title");
@@ -132,7 +146,8 @@ const Library = () => {
           </>
         )}
       </div>
-      <LibraryViewer card={open} busy={busy} onClose={() => setOpenKey(null)} onApprove={approve} />
+      <LibraryViewer card={open} busy={busy} onClose={() => setOpenKey(null)} onApprove={approve} onPromote={promote} />
+      {promotePost && <PromoteDialog postId={promotePost} open onOpenChange={(o) => { if (!o) setPromotePost(null); }} />}
     </DashboardLayout>
   );
 };

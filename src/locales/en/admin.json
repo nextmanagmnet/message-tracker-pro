@@ -20,6 +20,8 @@
     "cancel": "Cancel",
     "invalidName": "Enter a plan name.",
     "invalidPrice": "Enter a price like 19 or 19.99.",
+    "credits": "Credits included per month",
+    "invalidCredits": "Enter a whole number of credits, or 0 for none.",
     "saveFailed": "Could not save. Please try again.",
     "saved": "Saved",
     "deactivateHint": "Inactive plans stay with customers who already have them, but can't be given to new ones."
@@ -41,6 +43,15 @@
     "cancel": "Cancel",
     "submit": "Confirm",
     "plan": "Plan",
-    "noPlan": "No plan"
+    "noPlan": "No plan",
+    "studioSettings": "Studio settings",
+    "premium": "Premium",
+    "premiumReview": "Premium review (our team checks every post)",
+    "samplePct": "Sample % (posts we spot-check when not premium)",
+    "sampleHint": "0 means never, 100 means every post. Ignored while premium review is on.",
+    "invalidPct": "Enter a whole number from 0 to 100.",
+    "save": "Save",
+    "settingsSaved": "Studio settings saved",
+    "settingsFailed": "Could not save the settings. Please try again."
   }
 }

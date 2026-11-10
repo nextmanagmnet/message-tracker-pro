@@ -120,3 +120,10 @@ export const fromLocalInput = (v: string) => {
 /** Hashtags as the owner types them: split on spaces/commas, one leading #. */
 export const parseHashtags = (s: string) =>
   s.split(/[\s,،]+/).map((x) => x.replace(/^#+/, "")).filter(Boolean).map((x) => `#${x}`);
+
+/** Approved (or already scheduled) posts can be promoted and posted by hand. */
+export const isReadyToPost = (s: PostStatus) => s === "approved" || s === "scheduled";
+
+/** Caption then hashtags, as pasted into the platform app. */
+export const captionForPaste = (p: Pick<StudioPost, "caption" | "hashtags">) =>
+  [p.caption?.trim(), (p.hashtags ?? []).join(" ")].filter(Boolean).join("\n\n");

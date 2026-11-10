@@ -8,16 +8,22 @@ import { Loading, NotReady } from "@/components/studio/StudioBits";
 import { signedUrl, useStudioBrand } from "@/components/studio/useStudioBrand";
 import { RequestStep, type Ref } from "@/components/studio/create/RequestStep";
 import { EditorStep } from "@/components/studio/create/EditorStep";
+import { MotionFields } from "@/components/studio/create/MotionFields";
+import { UgcResultView, VideoResult, type UgcResult } from "@/components/studio/create/MotionResult";
 import { invokeFn } from "@/components/leads/shared";
 import { db } from "@/hooks/useModules";
-import { costFor, parseCreateError, validateRequest, type CostRow, type CreateType, type Quality } from "@/modules/studio/create";
+import {
+  DURATION, clampSec, costFor, defaultDialect, parseCreateError, validateRequest,
+  type CostRow, type CreateType, type Dialect, type Quality,
+} from "@/modules/studio/create";
+import type { StoryboardResult } from "@/modules/studio/video/types";
 
 type Option = { id: string; url: string };
-const ERR = { no_credits: "errNoCredits", daily_cap: "errDailyCap", other: "errOther" } as const;
+const ERR = { no_credits: "errNoCredits", daily_cap: "errDailyCap", forbidden: "errForbidden", other: "errOther" } as const;
 const VALID = { too_short: "errTooShort", too_long: "errTooLong", coming_soon: "errComingSoon" } as const;
 
 const Create = () => {
-  const { t } = useTranslation("studioCreate");
+  const { t, i18n } = useTranslation("studioCreate");
   const { agencyId, loading, failed, missing, brand } = useStudioBrand();
   const [prompt, setPrompt] = useState("");
   const [type, setType] = useState<CreateType>("image");
@@ -27,6 +33,12 @@ const Create = () => {
   const [error, setError] = useState<string | null>(null);
   const [options, setOptions] = useState<Option[]>([]);
   const [chosen, setChosen] = useState<Option | null>(null);
+  const [videoSec, setVideoSec] = useState<number>(DURATION.video.def);
+  const [ugcSec, setUgcSec] = useState<number>(DURATION.ugc.def);
+  const [dialect, setDialect] = useState<Dialect>(() => defaultDialect(i18n.language));
+  const [characterId, setCharacterId] = useState<string | null>(null);
+  const [video, setVideo] = useState<StoryboardResult | null>(null);
+  const [ugc, setUgc] = useState<UgcResult | null>(null);
 
   const costs = useQuery({
     queryKey: ["studio-costs"],
@@ -48,9 +60,24 @@ const Create = () => {
   const create = async () => {
     const bad = validateRequest(prompt, type);
     if (bad) { setError(t(VALID[bad])); return; }
+    if ((type === "video" || type === "ugc") && !brand) { setError(t("needBrand")); return; }
     setBusy(true);
     setError(null);
     try {
+      if (type === "video") {
+        setVideo(await invokeFn<StoryboardResult>("studio-video", {
+          agencyId, brandId: brand!.id, brief: prompt.trim(), durationSec: clampSec("video", videoSec), quality,
+          language: i18n.language?.startsWith("en") ? "en" : "ar",
+        }));
+        return;
+      }
+      if (type === "ugc") {
+        setUgc(await invokeFn<UgcResult>("studio-ugc", {
+          agencyId, brandId: brand!.id, productInfo: prompt.trim(), dialect, durationSec: clampSec("ugc", ugcSec), quality,
+          characterId: characterId ?? undefined,
+        }));
+        return;
+      }
       const res = await invokeFn<{ assets: { id: string; storage_path: string }[] }>("studio-generate", {
         agencyId, kind: type, quality, prompt: prompt.trim(), brandId: brand?.id,
         // ponytail: studio-generate ignores this today; the paths are uploaded and ready for when it uses references.
@@ -71,6 +98,21 @@ const Create = () => {
     return (
       <DashboardLayout title={title}>
         <EditorStep agencyId={agencyId} brand={brand} bgUrl={chosen.url} onBack={() => setChosen(null)} />
+      </DashboardLayout>
+    );
+  }
+
+  if (video || ugc) {
+    return (
+      <DashboardLayout title={title}>
+        <div className="max-w-3xl mx-auto space-y-6">
+          <h2 className="text-xl font-semibold">{t(video ? "videoReady" : "ugcReady")}</h2>
+          {video && <VideoResult result={video} />}
+          {ugc && <UgcResultView result={ugc} />}
+          <Button size="lg" variant="ghost" className="h-14 text-lg" onClick={() => { setVideo(null); setUgc(null); setError(null); }}>
+            {t("startOver")}
+          </Button>
+        </div>
       </DashboardLayout>
     );
   }
@@ -106,7 +148,12 @@ const Create = () => {
     <DashboardLayout title={title}>
       <RequestStep agencyId={agencyId} prompt={prompt} setPrompt={setPrompt} type={type} setType={setType}
         quality={quality} setQuality={setQuality} refs={refs} setRefs={(fn) => setRefs(fn)}
-        costs={costs.data} balance={balance.data ?? null} busy={busy} error={error} onCreate={create} />
+        costs={costs.data} balance={balance.data ?? null} busy={busy} error={error} onCreate={create}
+        extra={(type === "video" || type === "ugc") && (
+          <MotionFields agencyId={agencyId} type={type}
+            durationSec={type === "video" ? videoSec : ugcSec} setDurationSec={type === "video" ? setVideoSec : setUgcSec}
+            dialect={dialect} setDialect={setDialect} characterId={characterId} setCharacterId={setCharacterId} />
+        )} />
     </DashboardLayout>
   );
 };

@@ -1,12 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { canAfford, checkUpload, costFor, inlineImage, parseCreateError, validateRequest } from "./create";
+import { canAfford, checkUpload, clampSec, costFor, defaultDialect, inlineImage, parseCreateError, validateRequest } from "./create";
 
 describe("validateRequest", () => {
   it("checks length and availability", () => {
     expect(validateRequest("  ", "image")).toBe("too_short");
     expect(validateRequest("TEST post", "image")).toBeNull();
     expect(validateRequest("x".repeat(2001), "carousel")).toBe("too_long");
-    expect(validateRequest("TEST post", "video")).toBe("coming_soon");
+    expect(validateRequest("TEST post", "video")).toBeNull();
+    expect(validateRequest("TEST", "video")).toBe("too_short");
+    expect(validateRequest("TEST short", "ugc")).toBeNull();
+    expect(validateRequest("TEST shor", "ugc")).toBe("too_short");
+  });
+});
+
+describe("clampSec / defaultDialect", () => {
+  it("keeps durations inside each function's range", () => {
+    expect(clampSec("video", 2)).toBe(6);
+    expect(clampSec("video", 90)).toBe(60);
+    expect(clampSec("video", 20.4)).toBe(20);
+    expect(clampSec("ugc", 10)).toBe(15);
+    expect(clampSec("ugc", 60)).toBe(45);
+    expect(clampSec("ugc", NaN)).toBe(30);
+  });
+  it("picks a dialect from the UI language", () => {
+    expect(defaultDialect("ar-SA")).toBe("gulf");
+    expect(defaultDialect("en")).toBe("english");
+    expect(defaultDialect(undefined)).toBe("english");
   });
 });
 
@@ -24,7 +43,12 @@ describe("parseCreateError", () => {
     expect(parseCreateError(Object.assign(new Error("Not enough credits"), { code: "no_credits" }))).toBe("no_credits");
     expect(parseCreateError(new Error("STUDIO_NO_CREDITS"))).toBe("no_credits");
     expect(parseCreateError(new Error("STUDIO_DAILY_CAP"))).toBe("daily_cap");
+    expect(parseCreateError(Object.assign(new Error("x"), { code: "daily_cap" }))).toBe("daily_cap");
+    expect(parseCreateError(Object.assign(new Error("No permission"), { code: "no_permission" }))).toBe("forbidden");
+    expect(parseCreateError(Object.assign(new Error("No consent"), { code: "CONSENT_REVOKED" }))).toBe("forbidden");
+    expect(parseCreateError(new Error("STUDIO_FORBIDDEN"))).toBe("forbidden");
     expect(parseCreateError(new Error("boom"))).toBe("other");
+    expect(parseCreateError(null)).toBe("other");
   });
 });
 

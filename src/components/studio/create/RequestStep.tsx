@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { ImagePlus, Loader2, Mic, Square, X } from "lucide-react";
@@ -33,6 +33,8 @@ type Props = {
   refs: Ref[]; setRefs: (fn: (r: Ref[]) => Ref[]) => void;
   costs: CostRow[] | undefined; balance: number | null;
   busy: boolean; error: string | null; onCreate: () => void;
+  /** Type-specific inputs (video length, dialect, presenter), shown under the type picker. */
+  extra?: ReactNode;
 };
 
 export const RequestStep = (p: Props) => {
@@ -81,14 +83,16 @@ export const RequestStep = (p: Props) => {
 
   const cost = costFor(p.costs, p.type, p.quality);
   const ok = canAfford(p.balance, cost);
+  const isUgc = p.type === "ugc";
+  const motion = isUgc || p.type === "video";
   const canCreate = typeEnabled(p.type) && p.prompt.trim().length > 0 && !p.busy && ok;
 
   return (
     <div className="max-w-2xl mx-auto space-y-8">
       <section className="space-y-3">
-        <h2 className="text-xl font-semibold">{t("promptLabel")}</h2>
+        <h2 className="text-xl font-semibold">{t(isUgc ? "productLabel" : "promptLabel")}</h2>
         <Textarea value={p.prompt} maxLength={MAX_PROMPT} rows={4} className="text-lg"
-          placeholder={t("promptPlaceholder")} onChange={(e) => p.setPrompt(e.target.value)} />
+          placeholder={t(isUgc ? "productPlaceholder" : "promptPlaceholder")} onChange={(e) => p.setPrompt(e.target.value)} />
         {SR && (
           <Button type="button" variant="outline" size="lg" onClick={toggleMic} className="h-12 gap-2">
             {listening ? <Square className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
@@ -111,6 +115,8 @@ export const RequestStep = (p: Props) => {
         </div>
       </section>
 
+      {p.extra}
+
       <section className="space-y-3">
         <h2 className="text-xl font-semibold">{t("qualityLabel")}</h2>
         <div className="flex flex-wrap gap-2">
@@ -127,7 +133,8 @@ export const RequestStep = (p: Props) => {
         {!ok && <p role="alert" className="text-destructive">{t("notEnough")}</p>}
       </section>
 
-      <section className="space-y-3">
+      {/* Video and person-video functions take no reference photos. */}
+      {!motion && <section className="space-y-3">
         <h2 className="text-xl font-semibold">{t("refsLabel")}</h2>
         <div className="flex flex-wrap gap-3">
           {p.refs.map((r) => (
@@ -146,7 +153,7 @@ export const RequestStep = (p: Props) => {
             </label>
           )}
         </div>
-      </section>
+      </section>}
 
       {p.error && <p role="alert" className="text-destructive text-base">{p.error}</p>}
       <Button size="lg" className="w-full h-16 text-xl" disabled={!canCreate} onClick={p.onCreate}>

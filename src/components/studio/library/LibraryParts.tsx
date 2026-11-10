@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, Download, Film, Layers, Loader2 } from "lucide-react";
+import { Check, Download, Film, Layers, Loader2, Megaphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -57,8 +57,9 @@ export function LibraryCard({ card, onOpen }: { card: Card; onOpen: () => void }
   );
 }
 
-export function LibraryViewer({ card, busy, onClose, onApprove }: {
+export function LibraryViewer({ card, busy, onClose, onApprove, onPromote }: {
   card: Card | null; busy: boolean; onClose: () => void; onApprove: (ids: string[], value: boolean) => void;
+  onPromote: (assetId: string) => void;
 }) {
   const { t } = useTranslation("studioLibrary");
   const [i, setI] = useState(0);
@@ -106,6 +107,11 @@ export function LibraryViewer({ card, busy, onClose, onApprove }: {
                 {dl ? <Loader2 className="h-4 w-4 animate-spin me-2" /> : <Download className="h-4 w-4 me-2" />}
                 {t("download")}
               </Button>
+              {!isVideo(asset) && (
+                <Button size="lg" variant="outline" disabled={busy} onClick={() => onPromote(asset.id)}>
+                  <Megaphone className="h-4 w-4 me-2" />{t("promote")}
+                </Button>
+              )}
             </div>
           </>
         )}

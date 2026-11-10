@@ -3,7 +3,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { GrantCreditsDialog } from "@/components/admin/GrantCreditsDialog";
+import { StudioSettingsDialog, type StudioSettings } from "@/components/admin/StudioSettingsDialog";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -37,15 +39,17 @@ const Customers = () => {
   const { t: ta } = useTranslation("admin");
   const qc = useQueryClient();
   const [grant, setGrant] = useState<Customer | null>(null);
+  const [studio, setStudio] = useState<Customer | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin-customers"],
     queryFn: async () => {
-      const [a, m, p, e] = await Promise.all([
+      const [a, m, p, e, s] = await Promise.all([
         db.from("agencies").select("id,name,account_type,created_at").order("created_at", { ascending: false }),
         db.from("agency_modules").select("agency_id,module_id,status,plan_id"),
         db.from("module_plans").select("id,module_id,name,active").order("name"),
         db.from("studio_credit_entries").select("agency_id,delta"),
+        db.from("studio_settings").select("agency_id,reviewed,review_sample_pct"),
       ]);
       if (a.error) throw a.error;
       // ponytail: balances summed client-side from the ledger; move to an RPC if the ledger gets large.
@@ -58,6 +62,9 @@ const Customers = () => {
         rows: (m.data ?? []) as Row[],
         plans: (p.data ?? []) as Plan[],
         balances,
+        settings: new Map(
+          ((s.data ?? []) as ({ agency_id: string } & StudioSettings)[]).map((x) => [x.agency_id, x]),
+        ),
       };
     },
   });
@@ -119,6 +126,11 @@ const Customers = () => {
                 <TableCell className="font-medium">
                   {c.name}
                   <span className="ms-2 text-xs text-muted-foreground">{c.account_type ?? ""}</span>
+                  {data?.settings.get(c.id)?.reviewed && (
+                    <Badge variant="secondary" className="ms-2">
+                      {ta("customers.premium")}
+                    </Badge>
+                  )}
                 </TableCell>
                 {IDS.map((id) => {
                   const current = rowOf(c.id, id)?.plan_id ?? "";
@@ -144,6 +156,11 @@ const Customers = () => {
                             ))}
                           </select>
                         )}
+                        {id === "studio" && isOn(c.id, id) && (
+                          <Button size="sm" variant="outline" onClick={() => setStudio(c)}>
+                            {ta("customers.studioSettings")}
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   );
@@ -165,6 +182,14 @@ const Customers = () => {
         agencyId={grant?.id ?? null}
         agencyName={grant?.name ?? ""}
         onClose={() => setGrant(null)}
+        onDone={() => qc.invalidateQueries({ queryKey: ["admin-customers"] })}
+      />
+      <StudioSettingsDialog
+        key={studio?.id ?? "none"}
+        agencyId={studio?.id ?? null}
+        agencyName={studio?.name ?? ""}
+        current={studio ? data?.settings.get(studio.id) : undefined}
+        onClose={() => setStudio(null)}
         onDone={() => qc.invalidateQueries({ queryKey: ["admin-customers"] })}
       />
     </DashboardLayout>

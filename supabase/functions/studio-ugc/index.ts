@@ -1,4 +1,5 @@
 import { callerClient } from "../_shared/studio/caller.ts";
+import { reserveErrorResponse } from "../_shared/studio/errors.ts";
 import { corsHeaders, json } from "../_shared/cron.ts";
 import { authorizeAgencyAdmin } from "../_shared/auth.ts";
 import { withCors } from "../_shared/cors.ts";
@@ -80,7 +81,7 @@ Deno.serve(
       });
       if (reserveErr || !job) {
         console.error("studio-ugc reserve failed", reserveErr?.code, reserveErr?.message);
-        return json({ error: "Not enough credits", code: "no_credits" }, 402);
+        return reserveErrorResponse(reserveErr, corsHeaders);
       }
       jobId = job as string;
 

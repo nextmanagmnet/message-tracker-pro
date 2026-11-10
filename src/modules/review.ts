@@ -39,6 +39,28 @@ export function slaLabel(createdAt: string, now = Date.now()): SlaLabel {
   return { key: "days", n: Math.floor(hours / 24), late: true };
 }
 
+export type ReviewKind = "premium" | "sample";
+export type ReviewFilter = "all" | ReviewKind;
+
+/** Items matching the filter; order kept. */
+export function filterQueue<T extends { kind: ReviewKind }>(items: T[], filter: ReviewFilter): T[] {
+  return filter === "all" ? items : items.filter((x) => x.kind === filter);
+}
+
+/** The item to show after `id` is decided: the one after it, else the one before, else none. */
+export function nextId(ids: string[], id: string): string | null {
+  const i = ids.indexOf(id);
+  if (i === -1) return ids[0] ?? null;
+  return ids[i + 1] ?? ids[i - 1] ?? null;
+}
+
+/** Whole number 0–100 from a text field, or null when it isn't one. */
+export function parsePct(s: string): number | null {
+  if (!/^\d{1,3}$/.test(s.trim())) return null;
+  const n = Number(s.trim());
+  return n <= 100 ? n : null;
+}
+
 /** Estimated reviewer hours for `pending` posts, rounded to 0.1. */
 export function estimateHours(pending: number): number {
   const perPost = REVIEW_HOURS_PER_PREMIUM_CUSTOMER_PER_MONTH / ASSUMED_POSTS_PER_CUSTOMER_MONTH;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addDays, allowedMoves, fromLocalInput, monthGrid, parseHashtags, postsByDay, progress, shiftMonth, shiftWeek,
+  addDays, allowedMoves, captionForPaste, isReadyToPost, fromLocalInput, monthGrid, parseHashtags, postsByDay, progress, shiftMonth, shiftWeek,
   toLocalInput, weekStartOf,
 } from "./week";
 
@@ -52,5 +52,15 @@ describe("posts", () => {
   });
   it("parses hashtags", () => {
     expect(parseHashtags("#قهوة, عروض ##جديد")).toEqual(["#قهوة", "#عروض", "#جديد"]);
+  });
+  it("ready to post only when approved or scheduled", () => {
+    expect(isReadyToPost("approved")).toBe(true);
+    expect(isReadyToPost("scheduled")).toBe(true);
+    expect(isReadyToPost("draft")).toBe(false);
+  });
+  it("joins caption and hashtags for pasting", () => {
+    expect(captionForPaste({ caption: " مرحبا ", hashtags: ["#a", "#b"] })).toBe("مرحبا\n\n#a #b");
+    expect(captionForPaste({ caption: null, hashtags: ["#a"] })).toBe("#a");
+    expect(captionForPaste({ caption: "hi", hashtags: null })).toBe("hi");
   });
 });

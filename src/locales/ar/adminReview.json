@@ -20,6 +20,18 @@
   "noteLabel": "ملاحظة للعميل",
   "notePlaceholder": "ما الذي يجب تغييره؟ (مطلوب)",
   "reviewer": "المراجع: {{name}}",
+  "filterLabel": "عرض",
+  "filters": {
+    "all": "الكل",
+    "premium": "مميز",
+    "sample": "عيّنة"
+  },
+  "kind": {
+    "premium": "مميز",
+    "sample": "عيّنة"
+  },
+  "position": "{{n}} من {{total}}",
+  "queueLabel": "المنشورات المنتظرة",
   "sla": {
     "justNow": "الآن",
     "minutes": "بالانتظار منذ {{n}} دقيقة",

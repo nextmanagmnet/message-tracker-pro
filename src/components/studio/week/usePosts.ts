@@ -2,6 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { db } from "@/hooks/useModules";
 import { invokeFn } from "@/components/leads/shared";
 import { signedUrl } from "@/components/studio/useStudioBrand";
+import { getAssetUrl } from "@/components/studio/library/useAssetUrl";
+import { downloadName, type Asset } from "@/modules/studio/library";
+import { setPostAssets } from "@/modules/studio/saveAsset";
 import type { PostStatus, StudioPost } from "@/modules/studio/week";
 
 const KEY = "studio-posts";
@@ -42,7 +45,32 @@ export function usePostActions() {
     mutationFn: (v: { agencyId: string; brandId: string; weekStart: string; regenerate?: boolean }) => invokeFn("studio-week", v),
     onSuccess: done,
   });
-  return { setStatus, update, makeWeek };
+  // New picture from the post's own prompt; the post then points at the new asset.
+  const regenPicture = useMutation({
+    mutationFn: async (v: { post: StudioPost; quality: "fast" | "best" }) => {
+      const r = await invokeFn<{ assets: { id: string }[] }>("studio-generate", {
+        agencyId: v.post.agency_id, kind: "image", quality: v.quality, prompt: v.post.prompt, brandId: v.post.brand_id,
+      });
+      const id = r.assets?.[0]?.id;
+      if (!id) throw new Error("no asset");
+      await setPostAssets(v.post.id, [id]);
+    },
+    onSuccess: done,
+  });
+  return { setStatus, update, makeWeek, regenPicture };
+}
+
+/** Saves the post's first picture (signed download URL). Returns false when the post has no picture. */
+export async function downloadPostImage(assetId: string | undefined): Promise<boolean> {
+  if (!assetId) return false;
+  const r = await db.from("studio_assets").select("id,kind,storage_path,created_at").eq("id", assetId).maybeSingle();
+  if (r.error) throw r.error;
+  if (!r.data) return false;
+  const a = r.data as Pick<Asset, "id" | "kind" | "storage_path" | "created_at">;
+  const url = await getAssetUrl(a.storage_path, downloadName({ ...a, job_id: null, meta: null, approved: false }));
+  if (!url) throw new Error("no url");
+  window.location.assign(url);
+  return true;
 }
 
 /** Signed URL of the post's first picture, or null when it has none yet. */

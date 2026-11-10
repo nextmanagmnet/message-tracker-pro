@@ -4,6 +4,8 @@
   "noPlanTitle": "No plan yet",
   "noPlanBody": "You don't have a plan yet. Contact us and we will set one up for you.",
   "perMonth": "per month",
+  "includedCredits": "Credits included every month: {{n}}",
+  "lastGrant": "Last monthly credits added on {{date}}",
   "creditsLeft": "Credits left",
   "creditsHint": "Credits are used each time Studio creates something for you.",
   "lowTitle": "Your credits are almost gone",

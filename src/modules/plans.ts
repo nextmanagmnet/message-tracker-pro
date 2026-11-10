@@ -21,5 +21,14 @@ export const parsePrice = (input: string): number | null => {
   return n < 100_000_000 ? n : null;
 };
 
+/** Parses the monthly credits typed by the admin: a whole number 0..2147483647 (Postgres int); empty = 0. */
+export const parseCredits = (input: string): number | null => {
+  const s = input.trim();
+  if (s === "") return 0;
+  if (!/^\d+$/.test(s)) return null;
+  const n = Number(s);
+  return n <= 2_147_483_647 ? n : null;
+};
+
 export const formatPrice = (n: number): string =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);

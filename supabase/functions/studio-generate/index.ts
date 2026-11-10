@@ -1,4 +1,5 @@
 import { callerClient } from "../_shared/studio/caller.ts";
+import { reserveErrorResponse } from "../_shared/studio/errors.ts";
 import { corsHeaders, json } from "../_shared/cron.ts";
 import { authorizeAgencyAdmin } from "../_shared/auth.ts";
 import { withCors } from "../_shared/cors.ts";
@@ -14,6 +15,7 @@ Deno.serve(
     if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
     if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
     let jobId: string | null = null;
+    const uploaded: string[] = [];
     // deno-lint-ignore no-explicit-any
     let supabase: any = null;
     try {
@@ -46,7 +48,7 @@ Deno.serve(
       });
       if (reserveErr || !job) {
         console.error("studio-generate reserve failed", reserveErr?.code, reserveErr?.message);
-        return json({ error: "Not enough credits", code: "no_credits" }, 402);
+        return reserveErrorResponse(reserveErr, corsHeaders);
       }
       jobId = job as string;
 
@@ -69,6 +71,7 @@ Deno.serve(
           .from("studio-brand")
           .upload(path, bytes, { contentType: out.contentType, upsert: true });
         if (upErr) throw new Error(`upload failed: ${upErr.message}`);
+        uploaded.push(path);
         const { data: asset, error: aErr } = await supabase
           .from("studio_assets")
           .insert({
@@ -92,6 +95,13 @@ Deno.serve(
     } catch (e) {
       console.error("studio-generate failed", e instanceof Error ? e.message : "unknown");
       if (jobId && supabase) {
+        // A refunded job keeps nothing: drop any slides already stored before the failure.
+        const { error: delErr } = await supabase.from("studio_assets").delete().eq("job_id", jobId);
+        if (delErr) console.error("studio-generate asset cleanup failed", jobId, delErr.code);
+        if (uploaded.length) {
+          const { error: rmErr } = await supabase.storage.from("studio-brand").remove(uploaded);
+          if (rmErr) console.error("studio-generate cleanup failed", jobId, rmErr.message);
+        }
         // studio_refund_job only refunds a job that is already marked failed.
         await supabase.from("studio_jobs").update({ status: "failed", error: "generation failed", finished_at: new Date().toISOString() }).eq("id", jobId);
         const { error } = await supabase.rpc("studio_refund_job", { p_job: jobId });

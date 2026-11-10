@@ -1,16 +1,20 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Check, ImageIcon, Loader2, Pencil, RotateCcw, SkipForward } from "lucide-react";
+import { Check, Download, ImageIcon, Loader2, Megaphone, Pencil, RotateCcw, SkipForward, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { PostPreview, type PostSpec } from "@/modules/studio/renderer";
 import { isHex } from "@/modules/studio/setup";
-import { allowedMoves, canEdit, parseHashtags, statusMeta, type PostStatus, type StudioPost } from "@/modules/studio/week";
+import { parseCreateError } from "@/modules/studio/create";
+import {
+  allowedMoves, canEdit, captionForPaste, isReadyToPost, parseHashtags, statusMeta, type PostStatus, type StudioPost,
+} from "@/modules/studio/week";
+import { PromoteDialog } from "../promote/PromoteDialog";
 import type { StudioBrand } from "../useStudioBrand";
-import { useSignedPath, usePostActions, usePostImage } from "./usePosts";
+import { downloadPostImage, useSignedPath, usePostActions, usePostImage } from "./usePosts";
 
 export function buildSpec(post: StudioPost, brand: StudioBrand, logoUrl?: string | null, imageUrl?: string | null): PostSpec {
   const colors = (Array.isArray(brand.colors) ? (brand.colors as unknown[]) : []).filter((c): c is string => typeof c === "string" && isHex(c));
@@ -27,6 +31,8 @@ export function buildSpec(post: StudioPost, brand: StudioBrand, logoUrl?: string
   return spec;
 }
 
+const REGEN_ERR = { no_credits: "regenNoCredits", daily_cap: "regenDailyCap", forbidden: "regenForbidden", other: "regenFailed" } as const;
+
 export const StatusBadge = ({ status }: { status: PostStatus }) => {
   const { t } = useTranslation("studioWeek");
   return <span className={cn("inline-block rounded-full px-3 py-1 text-sm font-medium", statusMeta(status).badge)}>{t(`status.${status}`)}</span>;
@@ -35,7 +41,7 @@ export const StatusBadge = ({ status }: { status: PostStatus }) => {
 /** One post: live preview, text, and the Approve / Change / Skip buttons. `children` = extra controls (calendar scheduling). */
 export const PostCard = ({ post, brand, children }: { post: StudioPost; brand: StudioBrand; children?: ReactNode }) => {
   const { t } = useTranslation("studioWeek");
-  const { setStatus, update } = usePostActions();
+  const { setStatus, update, regenPicture } = usePostActions();
   const logo = useSignedPath(brand.logo_path);
   const image = usePostImage(post.asset_ids?.[0]);
   const spec = useMemo(() => buildSpec(post, brand, logo.data, image.data), [post, brand, logo.data, image.data]);
@@ -45,9 +51,11 @@ export const PostCard = ({ post, brand, children }: { post: StudioPost; brand: S
   const [caption, setCaption] = useState("");
   const [cta, setCta] = useState("");
   const [tags, setTags] = useState("");
+  const [promote, setPromote] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const moves = allowedMoves(post.status);
-  const busy = setStatus.isPending || update.isPending;
+  const busy = setStatus.isPending || update.isPending || regenPicture.isPending;
 
   const move = (status: PostStatus) =>
     setStatus.mutate({ id: post.id, status }, { onError: () => toast.error(t("actionFailed")) });
@@ -60,6 +68,24 @@ export const PostCard = ({ post, brand, children }: { post: StudioPost; brand: S
       { id: post.id, patch: { headline: headline.trim(), caption: caption.trim(), cta: cta.trim(), hashtags: parseHashtags(tags) } },
       { onSuccess: () => { toast.success(t("saved")); setEditing(false); }, onError: () => toast.error(t("saveFailed")) },
     );
+
+  const regen = (quality: "fast" | "best") =>
+    regenPicture.mutate({ post, quality }, {
+      onSuccess: () => toast.success(t("regenDone")),
+      onError: (e) => toast.error(t(REGEN_ERR[parseCreateError(e)])),
+    });
+
+  // Manual posting path: copy first (needs the click's user activation), then start the download.
+  const downloadAndCopy = async () => {
+    setSaving(true);
+    let copied = false;
+    try { await navigator.clipboard.writeText(captionForPaste(post)); copied = true; } catch { /* shown below */ }
+    try {
+      const had = await downloadPostImage(post.asset_ids?.[0]);
+      if (!had) toast.info(t("noPicture"));
+      toast[copied ? "success" : "error"](t(copied ? "copied" : "copyFailed"));
+    } catch { toast.error(t("downloadFailed")); } finally { setSaving(false); }
+  };
 
   return (
     <article className="rounded-2xl border bg-card p-4 space-y-4">
@@ -78,10 +104,16 @@ export const PostCard = ({ post, brand, children }: { post: StudioPost; brand: S
             <Input className="h-12 text-base" value={cta} onChange={(e) => setCta(e.target.value)} /></label>
           <label className="block space-y-1"><span className="text-sm font-medium">{t("hashtags")}</span>
             <Input className="h-12 text-base" value={tags} onChange={(e) => setTags(e.target.value)} /></label>
-          {/* TODO(studio-images): wire to the image function once it exists. Calls nothing yet. */}
-          <Button type="button" variant="outline" size="lg" className="w-full" disabled title={t("regenSoon")}>
-            <ImageIcon className="w-5 h-5 me-2" />{t("regenPicture")} ({t("regenSoon")})
-          </Button>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button type="button" variant="outline" size="lg" disabled={busy || !post.prompt} onClick={() => regen("fast")}>
+              {regenPicture.isPending ? <Loader2 className="w-5 h-5 me-2 animate-spin" /> : <ImageIcon className="w-5 h-5 me-2" />}
+              {regenPicture.isPending ? t("regenWorking") : t("regenPicture")}
+            </Button>
+            <Button type="button" variant="ghost" size="lg" disabled={busy || !post.prompt} onClick={() => regen("best")}>
+              <Sparkles className="w-5 h-5 me-2" />{t("regenBest")}
+            </Button>
+          </div>
+          {!post.prompt && <p className="text-sm text-muted-foreground">{t("regenNoPrompt")}</p>}
           <div className="flex gap-3">
             <Button size="lg" className="h-14 flex-1 text-lg" onClick={save} disabled={busy}>
               {update.isPending && <Loader2 className="w-5 h-5 me-2 animate-spin" />}{t("save")}
@@ -121,6 +153,17 @@ export const PostCard = ({ post, brand, children }: { post: StudioPost; brand: S
           )}
         </div>
       )}
+      {!editing && isReadyToPost(post.status) && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Button size="lg" variant="outline" className="h-14 text-lg" disabled={saving} onClick={downloadAndCopy}>
+            {saving ? <Loader2 className="w-5 h-5 me-2 animate-spin" /> : <Download className="w-5 h-5 me-2" />}{t("downloadCopy")}
+          </Button>
+          <Button size="lg" variant="outline" className="h-14 text-lg" onClick={() => setPromote(true)}>
+            <Megaphone className="w-5 h-5 me-2" />{t("promote")}
+          </Button>
+        </div>
+      )}
+      {promote && <PromoteDialog postId={post.id} open={promote} onOpenChange={setPromote} />}
       {children}
     </article>
   );

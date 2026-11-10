@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { invokeFn } from "@/components/leads/shared";
-import { db } from "@/hooks/useModules";
 import { cn } from "@/lib/utils";
 import {
   CATEGORIES, STEPS, emptySetup, normalizeHandle, stepValid, type BrandMode, type SetupState,
@@ -89,26 +88,18 @@ const Setup = () => {
 
   const make = async () => {
     setBusy("strategy");
-    const started = Date.now();
     try {
       const bid = await save();
-      const res = await invokeFn<Record<string, unknown>>("studio-strategy", {
+      const handle = normalizeHandle(s.instagram);
+      // studio-strategy validates, stores the row (members have no INSERT on studio_strategies) and returns it.
+      const res = await invokeFn<{ strategy?: StudioStrategy }>("studio-strategy", {
         agencyId, brandId: bid,
-        businessInfo: {
-          category: s.category, description: s.description.trim(),
-          ...(normalizeHandle(s.instagram) ? { instagramHandle: normalizeHandle(s.instagram) } : {}),
-        },
+        businessInfo: [`Category: ${s.category}`, s.description.trim(), handle ? `Instagram: @${handle}` : ""].filter(Boolean).join("\n"),
         competitors: s.competitors,
       });
-      const content = (res.strategy as Record<string, unknown> | undefined) ?? res;
-      setResult(content);
-      // If the function did not store it itself, keep a copy so the Brand page can show it.
-      const latest = await db.from("studio_strategies").select("created_at").eq("brand_id", bid)
-        .order("created_at", { ascending: false }).limit(1);
-      const last = latest.data?.[0]?.created_at ? new Date(latest.data[0].created_at).getTime() : 0;
-      if (!latest.error && last < started - 5000) {
-        await db.from("studio_strategies").insert({ agency_id: agencyId, brand_id: bid, content });
-      }
+      if (!res.strategy?.content) throw new Error("no strategy returned");
+      setResult(res.strategy.content);
+      await refetch();
     } catch {
       toast.error(t("strategyFailed"));
     } finally {

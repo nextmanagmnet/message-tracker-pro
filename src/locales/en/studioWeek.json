@@ -1,6 +1,11 @@
 {
-  "week": { "title": "This week" },
-  "calendar": { "title": "Calendar", "empty": "No posts yet. Make this week's posts from the \"This week\" page." },
+  "week": {
+    "title": "This week"
+  },
+  "calendar": {
+    "title": "Calendar",
+    "empty": "No posts yet. Make this week's posts from the \"This week\" page."
+  },
   "notSetUp": "Studio is not set up yet. Set up your brand first.",
   "startSetup": "Set up my brand",
   "noPosts": "No posts for this week yet.",
@@ -29,7 +34,6 @@
   "cta": "Button text",
   "hashtags": "Hashtags",
   "regenPicture": "Make a new picture",
-  "regenSoon": "coming soon",
   "pickTime": "When should it be posted?",
   "saveTime": "Save the time",
   "status": {
@@ -40,5 +44,19 @@
     "scheduled": "Scheduled",
     "posted": "Posted",
     "failed": "Failed"
-  }
+  },
+  "regenWorking": "Making the picture…",
+  "regenBest": "Best quality (uses more credits)",
+  "regenDone": "New picture ready",
+  "regenFailed": "Could not make the picture. Your credits were returned. Try again.",
+  "regenNoCredits": "You are out of credits. Top up from Plan and credits to make a new picture.",
+  "regenDailyCap": "You reached today's limit. Try again tomorrow.",
+  "regenNoPrompt": "This post has no picture description, so a new picture cannot be made.",
+  "promote": "Promote",
+  "downloadCopy": "Download & copy caption",
+  "copied": "Caption and hashtags copied. Paste them when you post the picture.",
+  "copyFailed": "Could not copy the caption. Copy it from the post instead.",
+  "downloadFailed": "Could not download the picture. Please try again.",
+  "noPicture": "This post has no picture yet.",
+  "regenForbidden": "Only the account owner or an admin can make new pictures."
 }

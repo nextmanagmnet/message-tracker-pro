@@ -1,6 +1,6 @@
 // Pure helpers for the Create page. No React, no network of its own.
-export const FEATURE_VIDEO = false;
-export const FEATURE_UGC = false;
+export const FEATURE_VIDEO = true;
+export const FEATURE_UGC = true;
 
 export type CreateType = "image" | "carousel" | "video" | "ugc";
 export type Quality = "fast" | "best";
@@ -10,12 +10,24 @@ export const UPLOAD_TYPES = ["image/png", "image/jpeg", "image/webp"];
 export const MIN_PROMPT = 3;
 export const MAX_PROMPT = 2000;
 
+// Mirrors the edge functions: studio-video takes 6-60 s and a 5+ char brief; studio-ugc clamps to 15-45 s and needs 10+ chars.
+export const DURATION = { video: { min: 6, max: 60, def: 15 }, ugc: { min: 15, max: 45, def: 30 } } as const;
+export const clampSec = (type: "video" | "ugc", n: number) => {
+  const { min, max, def } = DURATION[type];
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : def;
+};
+const MIN_BY_TYPE: Record<CreateType, number> = { image: MIN_PROMPT, carousel: MIN_PROMPT, video: 5, ugc: 10 };
+
+export const DIALECTS = ["msa", "gulf", "levantine", "english"] as const;
+export type Dialect = (typeof DIALECTS)[number];
+export const defaultDialect = (lang: string | undefined): Dialect => (lang?.startsWith("ar") ? "gulf" : "english");
+
 export const typeEnabled = (t: CreateType) => (t === "video" ? FEATURE_VIDEO : t === "ugc" ? FEATURE_UGC : true);
 
 export function validateRequest(prompt: string, type: CreateType): "too_short" | "too_long" | "coming_soon" | null {
   if (!typeEnabled(type)) return "coming_soon";
   const n = prompt.trim().length;
-  if (n < MIN_PROMPT) return "too_short";
+  if (n < MIN_BY_TYPE[type]) return "too_short";
   if (prompt.length > MAX_PROMPT) return "too_long";
   return null;
 }
@@ -27,12 +39,17 @@ export function checkUpload(file: { type: string; size: number }, existing: numb
   return null;
 }
 
-/** The edge function reports a failed credit reservation as code `no_credits`; the raw DB messages are matched too. */
-export function parseCreateError(e: unknown): "no_credits" | "daily_cap" | "other" {
+export type CreateError = "no_credits" | "daily_cap" | "forbidden" | "other";
+/**
+ * Edge functions answer 402 with code `no_credits` and 403 with `no_permission` (or a CONSENT_* code for UGC);
+ * the raw DB exception names are matched too.
+ */
+export function parseCreateError(e: unknown): CreateError {
   const msg = e instanceof Error ? e.message : String(e ?? "");
-  const code = (e as { code?: string } | null)?.code;
-  if (msg.includes("STUDIO_DAILY_CAP")) return "daily_cap";
+  const code = (e as { code?: string } | null)?.code ?? "";
+  if (code === "daily_cap" || msg.includes("STUDIO_DAILY_CAP")) return "daily_cap";
   if (code === "no_credits" || msg.includes("STUDIO_NO_CREDITS")) return "no_credits";
+  if (code === "no_permission" || code.startsWith("CONSENT_") || msg.includes("STUDIO_FORBIDDEN")) return "forbidden";
   return "other";
 }
 

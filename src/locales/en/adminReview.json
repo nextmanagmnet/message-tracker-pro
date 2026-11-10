@@ -16,6 +16,18 @@
   "noteLabel": "Note for the customer",
   "notePlaceholder": "What should change? (required)",
   "reviewer": "Reviewer: {{name}}",
+  "filterLabel": "Show",
+  "filters": {
+    "all": "All",
+    "premium": "Premium",
+    "sample": "Sample"
+  },
+  "kind": {
+    "premium": "Premium",
+    "sample": "Sample"
+  },
+  "position": "{{n}} of {{total}}",
+  "queueLabel": "Waiting posts",
   "sla": {
     "justNow": "Just now",
     "minutes": "Waiting {{n}} min",
