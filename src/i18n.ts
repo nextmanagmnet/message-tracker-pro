@@ -5,6 +5,8 @@ import arCommon from "./locales/ar/common.json";
 import enFeatures from "./locales/en/features.json";
 import arFeatures from "./locales/ar/features.json";
 import enLanding from "./locales/en/landing.json";
+import enLegal from "./locales/en/legal.json";
+import arLegal from "./locales/ar/legal.json";
 import arLanding from "./locales/ar/landing.json";
 import enAgencyLinks from "./locales/en/agencylinks.json";
 import arAgencyLinks from "./locales/ar/agencylinks.json";
@@ -54,6 +56,7 @@ i18n.use(initReactI18next).init({
       common: enCommon,
       features: enFeatures,
       landing: enLanding,
+      legal: enLegal,
       agencylinks: enAgencyLinks,
       wallet: enWallet,
       topup: enTopup,
@@ -69,6 +72,7 @@ i18n.use(initReactI18next).init({
       common: arCommon,
       features: arFeatures,
       landing: arLanding,
+      legal: arLegal,
       agencylinks: arAgencyLinks,
       wallet: arWallet,
       topup: arTopup,
@@ -87,6 +91,7 @@ i18n.use(initReactI18next).init({
     "common",
     "features",
     "landing",
+    "legal",
     "agencylinks",
     "wallet",
     "topup",

@@ -30,6 +30,7 @@ const TikTokCallback = lazy(() => import("./pages/TikTokCallback"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Landing = lazy(() => import("./pages/Landing"));
+const Legal = lazy(() => import("./pages/Legal"));
 const Launch = lazy(() => import("./pages/Launch"));
 const WalletPage = lazy(() => import("./pages/Wallet"));
 const AdAccounts = lazy(() => import("./pages/AdAccounts"));
@@ -94,6 +95,9 @@ const App = () => (
                   <Route path="/auth" element={<Auth />} />
                   <Route path="/" element={<Home />} />
                   <Route path="/welcome" element={<Landing />} />
+                  <Route path="/privacy" element={<Legal kind="privacy" />} />
+                  <Route path="/terms" element={<Legal kind="terms" />} />
+                  <Route path="/data-deletion" element={<Legal kind="deletion" />} />
                   <Route path="/leads" element={<Navigate to="/inbox" replace />} />
                   <Route
                     path="/campaigns"
