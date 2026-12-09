@@ -90,15 +90,23 @@ export const isLimitError = (e: unknown) =>
 
 export const maskHash = (h: string) => (h.length <= 8 ? h : `•••• ${h.slice(-4).toUpperCase()}`);
 
+/** Money text. A missing, empty or invalid currency (ad accounts can have none saved) falls back to USD instead of crashing the page. */
+export function formatMoney(locale: string, v: number | null | undefined, currency?: string | null): string {
+  if (v === null || v === undefined || !isFinite(v)) return "—";
+  const opts = { style: "currency", maximumFractionDigits: 2 } as const;
+  try {
+    return new Intl.NumberFormat(locale, { ...opts, currency: currency || "USD" }).format(v);
+  } catch {
+    return new Intl.NumberFormat(locale, { ...opts, currency: "USD" }).format(v);
+  }
+}
+
 export function useFormat() {
   const { i18n } = useTranslation();
   const locale = i18n.language === "ar" ? "ar-SA" : "en-US";
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
   return {
-    money: (v: number | null | undefined, currency = "USD") =>
-      v === null || v === undefined || !isFinite(v)
-        ? "—"
-        : new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 2 }).format(v),
+    money: (v: number | null | undefined, currency?: string | null) => formatMoney(locale, v, currency),
     num: (v: number) => new Intl.NumberFormat(locale).format(v),
     pct: (v: number) => new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(v),
     ago: (iso: string) => {
