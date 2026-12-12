@@ -9,6 +9,7 @@ export interface WalletProvider {
 
 export const WALLET_PROVIDERS: Record<string, WalletProvider> = {
   manual: { id: "manual", label: "Bank transfer", kind: "manual" },
+  whish: { id: "whish", label: "Whish Pay", kind: "gateway" },
 };
 
 export interface PaymentCredit {

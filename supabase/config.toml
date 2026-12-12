@@ -35,3 +35,7 @@ verify_jwt = false
 
 [functions.tiktok-audiences]
 verify_jwt = false
+
+# Called by Whish Pay by GET; never trusted, the payment is verified with Whish's status API (checked in code).
+[functions.whish-callback]
+verify_jwt = false
