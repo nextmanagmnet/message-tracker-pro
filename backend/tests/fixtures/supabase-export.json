@@ -1,0 +1,24 @@
+{
+  "auth_users": [
+    {"id": "11111111-1111-4111-8111-111111111111", "email": "Owner@Example.com", "encrypted_password": "__HASH__",
+     "email_confirmed_at": "2026-01-02T03:04:05Z", "last_sign_in_at": "2026-02-01T00:00:00Z",
+     "created_at": "2026-01-02T03:04:05Z", "updated_at": "2026-01-02T03:04:05Z", "raw_user_meta_data": {"full_name": "Olivia Owner"}},
+    {"id": "22222222-2222-4222-8222-222222222222", "email": "admin@example.com", "encrypted_password": "__HASH__",
+     "email_confirmed_at": "2026-01-03T00:00:00Z", "raw_user_meta_data": {"full_name": "Adam Admin"}},
+    {"id": "33333333-3333-4333-8333-333333333333", "email": "invited@example.com", "encrypted_password": "",
+     "email_confirmed_at": null, "raw_user_meta_data": {"needs_password": true}}
+  ],
+  "profiles": [
+    {"id": "11111111-1111-4111-8111-111111111111", "email": "owner@example.com", "full_name": "Olivia Owner", "avatar_url": null},
+    {"id": "22222222-2222-4222-8222-222222222222", "email": "admin@example.com", "full_name": "Adam Admin", "avatar_url": "https://img.test/a.png"}
+  ],
+  "agencies": [{"id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "name": "Fixture Agency", "account_type": "agency", "unknown_column": "ignored"}],
+  "clients": [{"id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "agency_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "name": "Fixture Client"}],
+  "agency_members": [
+    {"id": "bbbbbbb1-0000-4000-8000-000000000001", "user_id": "11111111-1111-4111-8111-111111111111", "agency_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "role": "owner", "client_id": null, "permissions": null},
+    {"id": "bbbbbbb2-0000-4000-8000-000000000002", "user_id": "22222222-2222-4222-8222-222222222222", "agency_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "role": "admin", "client_id": null, "permissions": ["clients", "funding"]}
+  ],
+  "team_invites": [{"id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd", "agency_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "email": "invited@example.com", "role": "viewer", "permissions": []}],
+  "platform_admins": [{"user_id": "11111111-1111-4111-8111-111111111111"}],
+  "agency_modules": [{"agency_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "module_id": "studio", "status": "trial"}]
+}
