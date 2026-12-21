@@ -1,6 +1,6 @@
-// Client helpers for the Studio member RPCs (migration 20261119100000_studio_member_rpcs.sql).
+// Client helpers for the Studio member endpoints (POST/PUT /api/studio/{agency}/assets|posts).
 // Validators mirror the server checks so the UI can fail fast; the server is still the authority.
-import { db } from "@/hooks/useModules";
+import { api } from "@/lib/api";
 
 export const ASSET_KINDS = ["image", "carousel", "video", "ugc"] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
@@ -39,26 +39,20 @@ export function assetIdsError(ids: string[]): string | null {
   return null;
 }
 
-async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
-  const { data, error } = await db.rpc(fn, args);
-  if (error) throw new Error(error.message);
-  return data as T;
-}
-
 export async function saveAsset(agencyId: string, path: string, kind: AssetKind, meta: Record<string, unknown> = {}): Promise<string> {
   if (!isValidAssetPath(agencyId, path) || !isAssetKind(kind) || metaTooBig(meta)) throw new Error("STUDIO_BAD_REQUEST");
-  return rpc<string>("studio_save_asset", { p_agency: agencyId, p_storage_path: path, p_kind: kind, p_meta: meta });
+  return (await api.post<{ id: string }>(`studio/${agencyId}/assets`, { path, kind, meta })).id;
 }
 
 export async function addPostFromAsset(i: AddPostInput): Promise<string> {
   if (postInputError(i)) throw new Error("STUDIO_BAD_REQUEST");
-  return rpc<string>("studio_add_post_from_asset", {
-    p_agency: i.agencyId, p_brand: i.brandId, p_asset: i.assetId, p_format: i.format,
-    p_caption: i.caption ?? "", p_headline: i.headline ?? "", p_cta: i.cta ?? "", p_week_start: i.weekStart,
+  const r = await api.post<string | { id: string }>(`studio/${i.agencyId}/posts`, {
+    brandId: i.brandId, assetId: i.assetId, format: i.format, caption: i.caption ?? "", headline: i.headline ?? "", cta: i.cta ?? "", weekStart: i.weekStart,
   });
+  return typeof r === "string" ? r : r.id;
 }
 
-export async function setPostAssets(postId: string, ids: string[]): Promise<void> {
+export async function setPostAssets(agencyId: string, postId: string, ids: string[]): Promise<void> {
   if (assetIdsError(ids)) throw new Error("STUDIO_BAD_REQUEST");
-  await rpc<null>("studio_set_post_assets", { p_post: postId, p_asset_ids: ids });
+  await api.put(`studio/${agencyId}/posts/${postId}/assets`, { assetIds: ids });
 }

@@ -10,12 +10,11 @@ import { Chip, NotReady } from "@/components/studio/StudioBits";
 import { LibraryCard, LibraryViewer } from "@/components/studio/library/LibraryParts";
 import { PromoteDialog } from "@/components/studio/promote/PromoteDialog";
 import { useStudioBrand } from "@/components/studio/useStudioBrand";
-import { db } from "@/hooks/useModules";
+import { api } from "@/lib/api";
+import { list } from "@/modules/studio/api";
 import {
   KINDS, PAGE_SIZE, dayBound, emptyFilters, groupCards, mergePages, nextCursor, type Asset, type Filters,
 } from "@/modules/studio/library";
-
-const COLS = "id,job_id,kind,storage_path,meta,approved,created_at";
 
 const Library = () => {
   const { t } = useTranslation("studioLibrary");
@@ -29,18 +28,14 @@ const Library = () => {
   const [promotePost, setPromotePost] = useState<string | null>(null);
 
   const fetchPage = useCallback(async (filters: Filters, before: string | null) => {
-    let q = db.from("studio_assets").select(COLS).eq("agency_id", agencyId);
-    if (filters.kind !== "all") q = q.eq("kind", filters.kind);
-    if (filters.approved !== "all") q = q.eq("approved", filters.approved === "yes");
-    const lo = dayBound(filters.from), hi = dayBound(filters.to, true);
-    if (lo) q = q.gte("created_at", lo);
-    if (hi) q = q.lt("created_at", hi);
-    // lte (not lt) so rows sharing a timestamp (a carousel batch) are not skipped; mergePages dedupes by id.
+    // `before` is inclusive so rows sharing a timestamp (a carousel batch) are not skipped; mergePages dedupes by id.
     // ponytail: breaks only if 24+ rows share one timestamp; switch to a (created_at, id) keyset then.
-    if (before) q = q.lte("created_at", before);
-    const { data, error } = await q.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(PAGE_SIZE);
-    if (error) throw error;
-    return (data ?? []) as Asset[];
+    return list<Asset>(agencyId!, "assets", {
+      kind: filters.kind !== "all" ? filters.kind : undefined,
+      approved: filters.approved !== "all" ? filters.approved === "yes" : undefined,
+      from: dayBound(filters.from) ?? undefined, to: dayBound(filters.to, true) ?? undefined,
+      before: before ?? undefined, limit: PAGE_SIZE,
+    });
   }, [agencyId]);
 
   const ready = !!agencyId && !missing && !brandFailed && !!brand;
@@ -71,9 +66,9 @@ const Library = () => {
 
   const approve = async (ids: string[], value: boolean) => {
     setBusy(true);
-    const { error } = await db.from("studio_assets").update({ approved: value }).in("id", ids);
+    const failed = await Promise.all(ids.map((id) => api.patch(`studio/${agencyId}/assets/${id}`, { approved: value }))).then(() => false, () => true);
     setBusy(false);
-    if (error) { toast.error(t("approveFailed")); return; }
+    if (failed) { toast.error(t("approveFailed")); return; }
     setAssets((a) => a.map((x) => (ids.includes(x.id) ? { ...x, approved: value } : x)));
     toast.success(t(value ? "approvedToast" : "unapprovedToast"));
   };
@@ -81,13 +76,12 @@ const Library = () => {
   // A promotion is tied to a post, so find the post that uses this picture.
   const promote = async (assetId: string) => {
     setBusy(true);
-    const { data, error } = await db.from("studio_posts").select("id").eq("agency_id", agencyId)
-      .contains("asset_ids", [assetId]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    let post: { id: string } | undefined;
+    try { post = (await list<{ id: string }>(agencyId!, "posts", { asset: assetId, limit: 1 }))[0]; } catch { setBusy(false); toast.error(t("promoteFailed")); return; }
     setBusy(false);
-    if (error) { toast.error(t("promoteFailed")); return; }
-    if (!data) { toast.info(t("promoteNoPost")); return; }
+    if (!post) { toast.info(t("promoteNoPost")); return; }
     setOpenKey(null);
-    setPromotePost(data.id as string);
+    setPromotePost(post.id);
   };
 
   const title = t("title");

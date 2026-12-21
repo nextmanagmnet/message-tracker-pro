@@ -12,6 +12,7 @@ const Library = lazy(() => import("./Library"));
 const Results = lazy(() => import("./Results"));
 const Accounts = lazy(() => import("./Accounts"));
 const Plan = lazy(() => import("./Plan"));
+const Campaigns = lazy(() => import("./Campaigns"));
 
 // Every Studio page is a route here, under /studio.
 const StudioRoutes = () => (
@@ -25,6 +26,7 @@ const StudioRoutes = () => (
     <Route path="library" element={<Library />} />
     <Route path="results" element={<Results />} />
     <Route path="accounts" element={<Accounts />} />
+    <Route path="campaigns" element={<Campaigns />} />
     <Route path="plan" element={<Plan />} />
   </Routes>
 );

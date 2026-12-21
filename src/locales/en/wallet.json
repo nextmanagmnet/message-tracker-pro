@@ -12,6 +12,16 @@
   "quoteCode": "Quote this reference code when you pay:",
   "minimum": "Minimum top-up: {{amount}}",
   "creditNote": "Your wallet is credited once your agency confirms the payment. Top-up requests are then paid from the wallet.",
+  "whish": {
+    "title": "Pay now with Whish",
+    "pay": "Pay with Whish",
+    "hint": "You'll pay on Whish's page (scan the QR code or enter the code in the Whish app). Your wallet is credited as soon as the payment is confirmed.",
+    "paid": "Payment received. Your wallet has been credited.",
+    "pending": "We haven't received confirmation from Whish yet. Your wallet is credited automatically once it arrives.",
+    "failed": "The Whish payment didn't go through. Nothing was charged.",
+    "checkFailed": "Could not check the Whish payment. Refresh in a minute.",
+    "startFailed": "Could not open Whish Pay. Try again."
+  },
   "history": "History",
   "historyEmpty": "No wallet activity yet.",
   "col": {

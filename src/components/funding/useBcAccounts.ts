@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 
 export type CachedAccount = {
   advertiser_id: string;
@@ -18,13 +18,8 @@ export function useBcAccounts(agencyId: string | undefined) {
 
   const reload = useCallback(async () => {
     if (!agencyId) return;
-    const { data } = await supabase
-      .from("bc_accounts")
-      .select("advertiser_id, advertiser_name, bc_id, bc_name, updated_at")
-      .eq("agency_id", agencyId)
-      .order("advertiser_name", { ascending: true })
-      .limit(5000);
-    setAccounts((data ?? []) as CachedAccount[]);
+    const data = await api.get<CachedAccount[]>("tiktok-bc/accounts", { agencyId }).catch(() => []);
+    setAccounts(data);
   }, [agencyId]);
 
   useEffect(() => {

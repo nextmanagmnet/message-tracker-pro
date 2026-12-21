@@ -1,0 +1,37 @@
+{
+  "title": "Campaigns",
+  "intro": "Ads you asked for from your posts. Nothing is spent until you press Approve and launch.",
+  "empty": "No ads yet. Open the Library and press Promote on a post.",
+  "platforms": { "tiktok": "TikTok", "meta": "Instagram and Facebook" },
+  "goals": { "messages": "More messages", "traffic": "More visits", "awareness": "More people see it" },
+  "status": {
+    "requested": "Waiting for your approval",
+    "approved": "Approved",
+    "launching": "Starting",
+    "launched": "Running",
+    "failed": "Did not start",
+    "cancelled": "Cancelled"
+  },
+  "budget": "{{daily}} a day for {{days}} days, at most {{total}} in total",
+  "spent": "Spent so far {{amount}}",
+  "results": {
+    "chats": "{{count}} chats",
+    "clicks": "{{count}} clicks"
+  },
+  "noNumbers": "Numbers will appear here after the first sync.",
+  "approveLaunch": "Approve and launch",
+  "retry": "Try again",
+  "cancel": "Cancel",
+  "consent": "By pressing Approve and launch you agree to spend up to {{total}} from your ad account.",
+  "handoffBody": "Your request is approved. Finish it in the campaign launcher, where you pick the video, the identity and the WhatsApp number.",
+  "openLauncher": "Open the campaign launcher",
+  "toast": {
+    "launched": "Your ad is running.",
+    "handoff": "Approved. Finish it in the campaign launcher."
+  },
+  "errors": {
+    "approve": "You do not have permission to approve ads, or the request changed.",
+    "launch": "We could not start this ad. Please try again.",
+    "cancel": "This request can no longer be cancelled."
+  }
+}

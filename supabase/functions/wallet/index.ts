@@ -9,6 +9,7 @@ import {
   validatePaymentAmount,
   type WalletErrorCode,
 } from "../_shared/wallet.ts";
+import { createWhishPayment, settleWhish, whishAmount, whishConfig, type WhishCurrency } from "../_shared/whish.ts";
 
 // A user's wallet: balance, how to pay in, a fee quote, and (for agency staff) recording a bank payment.
 // Body: { action: "info", clientId } | { action: "quote", clientId, advertiserId, amount }
@@ -16,6 +17,8 @@ import {
 //     | { action: "record-payment", agencyId, referenceCode, amount, bankReference?, idempotencyKey, note? }
 //     | { action: "decide-payment", agencyId, paymentId, approve }   (owner only)
 //     | { action: "set-limits", agencyId, maxDailyTransfer, paymentApprovalOver, paymentDailyCap }   (owner only)
+//     | { action: "whish-checkout", clientId, amount } -> { collectUrl, externalId }
+//     | { action: "whish-check", clientId, externalId } -> { status, balance }
 // Errors: { error, code? } with a 4xx status. Money only moves through the wallet_apply database function.
 
 type Admin = ReturnType<typeof serviceClient>;
@@ -217,6 +220,42 @@ Deno.serve(
           throw error;
         }
         return json({ status: outcome });
+      }
+
+      // Whish Pay: open a payment link for the client's wallet, or re-check one when the payer comes back.
+      if (body.action === "whish-checkout" || body.action === "whish-check") {
+        const auth = await authorizeClient(req, body.clientId);
+        if (auth instanceof Response) return auth;
+        const cfg = whishConfig((k) => Deno.env.get(k));
+
+        if (body.action === "whish-check") {
+          if (typeof body.externalId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.externalId))
+            return fail("Payment not found", "not_found", 404);
+          const { data: row } = await admin.from("whish_payments").select("client_id")
+            .eq("external_id", body.externalId).maybeSingle();
+          if (!row || row.client_id !== body.clientId) return fail("Payment not found", "not_found", 404);
+          const status = await settleWhish(admin, cfg, body.externalId);
+          const wallet = await ensureWallet(admin, body.clientId);
+          return json({ status, balance: Number(wallet?.balance ?? 0) });
+        }
+
+        const wallet = await ensureWallet(admin, body.clientId);
+        if (!wallet) throw new Error("Could not open the wallet");
+        const amt = whishAmount(body.amount, wallet.currency);
+        if ("error" in amt) return fail(amt.error, "invalid");
+        const { data: pay, error } = await admin.from("whish_payments")
+          .insert({ client_id: body.clientId, amount: Number(amt.value), currency: wallet.currency, created_by: auth.userId })
+          .select("external_id").single();
+        if (error) throw error;
+        const collectUrl = await createWhishPayment(cfg, {
+          amount: amt.value,
+          currency: wallet.currency as WhishCurrency,
+          externalId: pay.external_id,
+          invoice: `Wallet top-up ${wallet.reference_code}`,
+          callbackBase: `${Deno.env.get("SUPABASE_URL")}/functions/v1/whish-callback`,
+          returnUrl: `${cfg.appUrl}/wallet`,
+        });
+        return json({ collectUrl, externalId: pay.external_id });
       }
 
       if (body.action === "lookup" || body.action === "record-payment") {

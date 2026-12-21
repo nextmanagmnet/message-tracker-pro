@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
@@ -7,39 +7,32 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/brand/Logo";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 
 // Invited clients arrive signed in through the invite link without a password; make them pick one first.
 export function SetPasswordGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation("features");
-  const { user } = useAuth();
+  const { user, reload } = useAuth();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
-  const [recovering, setRecovering] = useState(false);
 
-  // A password-reset link signs the person in; ask for the new password right away.
-  useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") {
-        setRecovering(true);
-        setDone(false);
-      }
-    });
-    return () => data.subscription.unsubscribe();
-  }, []);
-
-  if (!(user?.user_metadata?.needs_password || recovering) || done) return <>{children}</>;
+  if (!user?.user_metadata?.needs_password || done) return <>{children}</>;
 
   const save = async () => {
     if (password.length < 8) return toast.error(t("invite.tooShort"));
     if (password !== confirm) return toast.error(t("invite.mismatch"));
     setBusy(true);
-    const { error } = await supabase.auth.updateUser({ password, data: { needs_password: false } });
-    setBusy(false);
-    if (error) return toast.error(error.message);
-    setDone(true);
+    try {
+      await api.post("auth/password", { password });
+      await reload();
+      setDone(true);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("common.error"));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (

@@ -25,7 +25,7 @@ const Schedule = ({ post }: { post: StudioPost }) => {
       <label className="text-sm font-medium">{t("pickTime")}</label>
       <Input type="datetime-local" dir="ltr" className="h-12 text-base" value={v} onChange={(e) => setV(e.target.value)} />
       <Button size="lg" className="w-full h-12" disabled={!fromLocalInput(v) || update.isPending}
-        onClick={() => update.mutate({ id: post.id, patch: { scheduled_for: fromLocalInput(v) } },
+        onClick={() => update.mutate({ agencyId: post.agency_id, id: post.id, patch: { scheduled_for: fromLocalInput(v) } },
           { onSuccess: () => toast.success(t("saved")), onError: () => toast.error(t("saveFailed")) })}>
         {t("saveTime")}
       </Button>

@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { invokeFn } from "@/components/leads/shared";
 import { PERMISSIONS, useAgency, type Permission } from "@/hooks/useAgency";
 import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 
 type Role = "admin" | "viewer";
 type Member = {
@@ -119,19 +119,12 @@ export function TeamSection() {
   const load = useCallback(async () => {
     if (!agencyId) return;
     const [m, inv] = await Promise.all([
-      supabase.rpc("get_agency_members", { _agency_id: agencyId }),
-      isOwner
-        ? supabase
-            .from("team_invites")
-            .select("id, email, role, permissions, created_at")
-            .eq("agency_id", agencyId)
-            .is("accepted_at", null)
-            .order("created_at", { ascending: false })
-        : Promise.resolve({ data: [] as Invite[], error: null }),
+      api.get<Member[]>(`agencies/${agencyId}/members`).catch(() => null),
+      isOwner ? api.get<Invite[]>(`agencies/${agencyId}/team-invites`).catch(() => []) : Promise.resolve([] as Invite[]),
     ]);
-    if (m.error) toast.error(t("settings.teamLoadFailed"));
-    setMembers((m.data as Member[]) ?? []);
-    setInvites((inv.data as Invite[]) ?? []);
+    if (!m) toast.error(t("settings.teamLoadFailed"));
+    setMembers(m ?? []);
+    setInvites(inv);
   }, [agencyId, isOwner, t]);
 
   useEffect(() => {
@@ -181,8 +174,11 @@ export function TeamSection() {
     }, t("settings.team.saveFailed"));
 
   const remove = async (memberId: string) => {
-    const { error } = await supabase.from("agency_members").delete().eq("id", memberId);
-    if (error) return toast.error(t("settings.memberRemoveFailed"));
+    try {
+      await api.delete(`agencies/${agencyId}/members/${memberId}`);
+    } catch {
+      return toast.error(t("settings.memberRemoveFailed"));
+    }
     toast.success(t("settings.memberRemoved"));
     void load();
   };

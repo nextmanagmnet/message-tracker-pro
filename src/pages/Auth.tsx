@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Mail, Lock, User, Building, Check, Building2, UserRound } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { api, ApiError } from "@/lib/api";
+import { useAuth, type SessionPayload } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,18 +14,19 @@ import type { AccountType } from "@/hooks/useAgency";
 import { cn } from "@/lib/utils";
 
 // First-time users (no WhatsApp number connected yet) go through onboarding.
-async function landingPath(): Promise<string> {
-  const { count, error } = await supabase.from("whatsapp_numbers").select("id", { count: "exact", head: true });
-  return !error && (count ?? 0) === 0 ? "/onboarding" : "/";
+async function landingPath(clientId: string | undefined): Promise<string> {
+  if (!clientId) return "/";
+  const done = await api.get<{ whatsapp: boolean }>(`clients/${clientId}/setup-status`).catch(() => null);
+  return done && !done.whatsapp ? "/onboarding" : "/";
 }
 
 const Auth = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { signIn, adopt } = useAuth();
   // /auth?mode=signup opens the sign-up form (used by the invite page); account type already defaults to individual.
   const [isLogin, setIsLogin] = useState(() => new URLSearchParams(window.location.search).get("mode") !== "signup");
   const [loading, setLoading] = useState(false);
-  const [needsConfirm, setNeedsConfirm] = useState(false);
   const [accountType, setAccountType] = useState<AccountType>("individual");
   const [formData, setFormData] = useState({
     email: "",
@@ -39,43 +41,28 @@ const Auth = () => {
 
     try {
       if (isLogin) {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: formData.email,
-          password: formData.password,
-        });
-        if (error) throw error;
+        const me = await api.post<SessionPayload>("login", { email: formData.email, password: formData.password });
+        adopt(me);
         toast.success(t("auth.welcomeToast"));
-        navigate(await landingPath());
+        navigate(await landingPath(me.clients[0]?.id));
       } else {
-        const { data, error } = await supabase.auth.signUp({
-          email: formData.email,
-          password: formData.password,
-          options: {
-            emailRedirectTo: `${window.location.origin}/onboarding`,
-            data: {
-              full_name: formData.fullName,
-              company_name: formData.companyName,
-              account_type: accountType,
-            },
-          },
-        });
-        if (error) throw error;
-
-        if (data.session) {
-          toast.success(t("auth.createdToast"));
-          navigate("/onboarding");
-        } else {
-          // Email confirmation is on: no session until the link is clicked.
-          toast.success(t("auth.checkEmail"));
-          setIsLogin(true);
-        }
+        adopt(
+          await api.post<SessionPayload>("register", {
+            email: formData.email,
+            password: formData.password,
+            full_name: formData.fullName,
+            company_name: formData.companyName,
+            account_type: accountType,
+          }),
+        );
+        toast.success(t("auth.createdToast"));
+        navigate("/onboarding");
       }
     } catch (error) {
       console.error("Auth error:", error);
       const msg = error instanceof Error ? error.message : "";
-      setNeedsConfirm(/not confirmed/i.test(msg));
       if (/not confirmed/i.test(msg)) toast.error(t("auth.notConfirmed"));
-      else if (/invalid login credentials/i.test(msg)) toast.error(t("auth.badLogin"));
+      else if (error instanceof ApiError && error.status === 422 && isLogin) toast.error(t("auth.badLogin"));
       else toast.error(msg || t("auth.failed"));
     } finally {
       setLoading(false);
@@ -84,22 +71,12 @@ const Auth = () => {
 
   const forgotPassword = async () => {
     if (!formData.email.trim()) return toast.error(t("auth.enterEmailFirst"));
-    const { error } = await supabase.auth.resetPasswordForEmail(formData.email.trim(), {
-      redirectTo: `${window.location.origin}/`,
-    });
-    if (error) toast.error(error.message);
-    else toast.success(t("auth.resetSent"));
-  };
-
-  const resendConfirmation = async () => {
-    if (!formData.email.trim()) return toast.error(t("auth.enterEmailFirst"));
-    const { error } = await supabase.auth.resend({
-      type: "signup",
-      email: formData.email.trim(),
-      options: { emailRedirectTo: `${window.location.origin}/onboarding` },
-    });
-    if (error) toast.error(error.message);
-    else toast.success(t("auth.resendSent"));
+    try {
+      await api.post("auth/forgot-password", { email: formData.email.trim() });
+      toast.success(t("auth.resetSent"));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t("auth.failed"));
+    }
   };
 
   const typeOptions: { value: AccountType; icon: typeof User; title: string; desc: string }[] = [
@@ -256,11 +233,6 @@ const Auth = () => {
                   <button type="button" className="text-primary hover:underline" onClick={forgotPassword}>
                     {t("auth.forgot")}
                   </button>
-                  {needsConfirm && (
-                    <button type="button" className="text-primary hover:underline" onClick={resendConfirmation}>
-                      {t("auth.resend")}
-                    </button>
-                  )}
                 </div>
               )}
 

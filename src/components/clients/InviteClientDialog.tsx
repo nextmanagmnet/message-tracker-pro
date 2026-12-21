@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { invokeFn } from "@/components/leads/shared";
 
 type Invite = { id: string; email: string; created_at: string; accepted_at: string | null };
@@ -32,18 +32,13 @@ export function InviteClientDialog({
 
   const load = useCallback(async () => {
     if (!client) return;
-    const [inv, members] = await Promise.all([
-      supabase
-        .from("client_invites")
-        .select("id, email, created_at, accepted_at")
-        .eq("client_id", client.id)
-        .is("accepted_at", null),
-      supabase.from("agency_members").select("user_id").eq("client_id", client.id).eq("role", "client"),
-    ]);
-    setInvites((inv.data ?? []) as Invite[]);
-    const ids = (members.data ?? []).map((m) => m.user_id);
-    const profiles = ids.length ? ((await supabase.from("profiles").select("id, email").in("id", ids)).data ?? []) : [];
-    setUsers(ids.map((id) => ({ user_id: id, email: profiles.find((p) => p.id === id)?.email ?? null })));
+    try {
+      const d = await api.get<{ invites: Invite[]; users: ClientUser[] }>(`clients/${client.id}/invites`);
+      setInvites(d.invites);
+      setUsers(d.users);
+    } catch {
+      /* the lists stay as they were */
+    }
   }, [client]);
 
   const autoFor = useRef<string | null>(null);

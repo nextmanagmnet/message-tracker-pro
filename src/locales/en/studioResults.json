@@ -25,16 +25,54 @@
   "updateNumbers": "Update numbers",
   "saveFailed": "Could not save. Please try again.",
   "fields": {
-    "views": "Views", "reach": "People reached", "likes": "Likes", "comments": "Comments",
-    "saves": "Saves", "shares": "Shares", "chats": "Chats started", "orders": "Orders"
+    "views": "Views",
+    "reach": "People reached",
+    "likes": "Likes",
+    "comments": "Comments",
+    "saves": "Saves",
+    "shares": "Shares",
+    "chats": "Chats started",
+    "orders": "Orders"
   },
   "trait": {
-    "format": { "image": "Single pictures", "carousel": "Carousels", "video": "Videos", "ugc": "Customer-style videos", "story": "Stories" },
-    "hook": { "question": "Posts that open with a question", "number": "Posts that open with a number", "offer": "Posts that open with an offer", "plain": "Posts that open with a plain statement" },
-    "day": { "sun": "Posts on Sunday", "mon": "Posts on Monday", "tue": "Posts on Tuesday", "wed": "Posts on Wednesday", "thu": "Posts on Thursday", "fri": "Posts on Friday", "sat": "Posts on Saturday" },
-    "hour": { "morning": "Morning posts", "afternoon": "Afternoon posts", "evening": "Evening posts", "night": "Late-night posts" },
-    "length": { "short": "Short captions", "medium": "Medium captions", "long": "Long captions" },
-    "tags": { "none": "Posts without hashtags", "few": "Posts with a few hashtags", "many": "Posts with many hashtags" }
+    "format": {
+      "image": "Single pictures",
+      "carousel": "Carousels",
+      "video": "Videos",
+      "ugc": "Customer-style videos",
+      "story": "Stories"
+    },
+    "hook": {
+      "question": "Posts that open with a question",
+      "number": "Posts that open with a number",
+      "offer": "Posts that open with an offer",
+      "plain": "Posts that open with a plain statement"
+    },
+    "day": {
+      "sun": "Posts on Sunday",
+      "mon": "Posts on Monday",
+      "tue": "Posts on Tuesday",
+      "wed": "Posts on Wednesday",
+      "thu": "Posts on Thursday",
+      "fri": "Posts on Friday",
+      "sat": "Posts on Saturday"
+    },
+    "hour": {
+      "morning": "Morning posts",
+      "afternoon": "Afternoon posts",
+      "evening": "Evening posts",
+      "night": "Late-night posts"
+    },
+    "length": {
+      "short": "Short captions",
+      "medium": "Medium captions",
+      "long": "Long captions"
+    },
+    "tags": {
+      "none": "Posts without hashtags",
+      "few": "Posts with a few hashtags",
+      "many": "Posts with many hashtags"
+    }
   },
   "add": {
     "title": "Add numbers",
@@ -57,7 +95,11 @@
     "summary": "{{ok}} rows ready, {{bad}} with a problem (those are skipped).",
     "line": "Row {{line}}",
     "numbers": "numbers",
-    "problem": { "noMatch": "no matching post", "badNumber": "a number is not valid", "noNumbers": "no numbers in this row" },
+    "problem": {
+      "noMatch": "no matching post",
+      "badNumber": "a number is not valid",
+      "noNumbers": "no numbers in this row"
+    },
     "err": {
       "noPostColumn": "Choose which column says which post it is.",
       "noMetricColumn": "Choose at least one column with numbers.",
@@ -65,5 +107,47 @@
     },
     "save": "Save numbers",
     "saved": "Saved numbers for {{count}} posts"
+  },
+  "dash": {
+    "tabOverview": "Overview",
+    "tabCampaigns": "Campaigns",
+    "tabPosts": "Posts",
+    "range": "Time range",
+    "lastDays_one": "Last {{count}} day",
+    "lastDays_other": "Last {{count}} days",
+    "vsEarlier": "vs the period before",
+    "loadFailed": "Could not load your numbers. Try again in a moment.",
+    "noData": "No numbers yet. Once your ads run and chats come in, everything shows up here.",
+    "spend": "Spend",
+    "leads": "Real leads",
+    "orders": "Orders",
+    "revenue": "Revenue",
+    "cpl": "Cost per lead",
+    "roas": "Return on spend",
+    "allChats": "All chats",
+    "platform": {
+      "tiktok": "TikTok",
+      "meta": "Meta",
+      "organic": "Organic (no ad)"
+    },
+    "organicNote": "Chats that did not come from an ad",
+    "campaignsCount_one": "{{count}} campaign",
+    "campaignsCount_other": "{{count}} campaigns",
+    "status": {
+      "on": "On target",
+      "below": "Below target"
+    },
+    "trendTitle": "Chats per day",
+    "trendNote": "Real leads are chats that turned into a genuine customer conversation.",
+    "chartEmpty": "No chats in this period",
+    "alerts": "Alerts",
+    "noAlerts": "Nothing needs your attention right now.",
+    "alert": {
+      "spendNoLeads": "Spent {{value}} and no real lead yet. Review the creative or pause it.",
+      "lowReturn": "Returns only {{value}} for each dollar. Consider reducing the budget.",
+      "goodReturn": "Returns {{value}} for each dollar. Consider raising the budget."
+    },
+    "noCampaigns": "No campaigns yet. Promote a post and your campaigns show up here.",
+    "campaign": "Campaign"
   }
 }

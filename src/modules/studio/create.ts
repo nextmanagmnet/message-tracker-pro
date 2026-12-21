@@ -80,3 +80,16 @@ export async function inlineImage(url: string | undefined, fetchFn: FetchLike): 
     return undefined;
   }
 }
+
+/** Picture shapes the server accepts, and how many pictures one click may ask for. */
+export const ASPECTS = ["1:1", "4:5", "9:16", "16:9"] as const;
+export type Aspect = (typeof ASPECTS)[number];
+export const MAX_COUNT = 4;
+export const clampCount = (n: number) => (Number.isFinite(n) ? Math.min(MAX_COUNT, Math.max(1, Math.round(n))) : 1);
+
+/** Splits parallel results: what worked, and the first error (if every request failed) or a partial-failure count. */
+export function summarizeBatch<T>(results: PromiseSettledResult<T>[]): { ok: T[]; failed: number; firstError: unknown } {
+  const ok = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  const bad = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  return { ok, failed: results.length - ok.length, firstError: bad?.reason };
+}

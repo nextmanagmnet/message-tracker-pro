@@ -43,3 +43,7 @@ verify_jwt = false
 # Called by pg_cron with the x-cron-secret header (checked in code).
 [functions.studio-cron]
 verify_jwt = false
+
+# Called by Whish Pay by GET; never trusted, the payment is verified with Whish's status API (checked in code).
+[functions.whish-callback]
+verify_jwt = false

@@ -10,12 +10,20 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useAgency } from "@/hooks/useAgency";
-import { supabase } from "@/integrations/supabase/client";
-import type { Tables } from "@/integrations/supabase/types";
+import { api } from "@/lib/api";
 import { useFormat } from "@/components/leads/shared";
 import { ImportDialog } from "@/components/catalog/ImportDialog";
 
-type Product = Tables<"products">;
+type Product = {
+  id: string;
+  name: string;
+  description: string | null;
+  price: number | string | null;
+  currency: string;
+  in_stock: boolean;
+  images: string[];
+  videos: string[];
+};
 type Draft = {
   id?: string;
   name: string;
@@ -41,13 +49,11 @@ const Catalog = () => {
 
   const load = useCallback(async () => {
     if (!selectedClient) return;
-    const { data, error } = await supabase
-      .from("products")
-      .select("*")
-      .eq("client_id", selectedClient.id)
-      .order("created_at", { ascending: false });
-    if (error) toast.error(t("common.error"));
-    setProducts(data ?? []);
+    try {
+      setProducts((await api.get<{ products: Product[] }>(`ads/clients/${selectedClient.id}/products`)).products);
+    } catch {
+      toast.error(t("common.error"));
+    }
   }, [selectedClient, t]);
 
   useEffect(() => {
@@ -66,13 +72,13 @@ const Catalog = () => {
         toast.error(t("catalog.tooBig", { name: file.name, mb: MAX_MB }));
         continue;
       }
-      const path = `${selectedClient.id}/${crypto.randomUUID()}.${file.name.split(".").pop()?.toLowerCase() || "bin"}`;
-      const { error } = await supabase.storage.from("catalog").upload(path, file, { contentType: file.type });
-      if (error) {
+      try {
+        // The link is signed, so <img>/<video> and WhatsApp can load it without a login.
+        const up = await api.upload<{ url: string }>(`ads/clients/${selectedClient.id}/products/upload`, file);
+        (isVideo ? videos : images).push(up.url);
+      } catch {
         toast.error(t("catalog.uploadFailed"));
-        continue;
       }
-      (isVideo ? videos : images).push(supabase.storage.from("catalog").getPublicUrl(path).data.publicUrl);
     }
     setDraft((d) => (d ? { ...d, images, videos } : d));
     setBusy(false);
@@ -94,11 +100,16 @@ const Catalog = () => {
       images: draft.images,
       videos: draft.videos,
     };
-    const { error } = draft.id
-      ? await supabase.from("products").update(row).eq("id", draft.id)
-      : await supabase.from("products").insert(row);
+    try {
+      const { client_id: _c, ...body } = row;
+      void _c;
+      if (draft.id) await api.put(`ads/clients/${selectedClient.id}/products/${draft.id}`, body);
+      else await api.post(`ads/clients/${selectedClient.id}/products`, body);
+    } catch {
+      setBusy(false);
+      return toast.error(t("common.error"));
+    }
     setBusy(false);
-    if (error) return toast.error(t("common.error"));
     toast.success(t("catalog.saved"));
     setDraft(null);
     load();
@@ -106,8 +117,11 @@ const Catalog = () => {
 
   const remove = async (p: Product) => {
     if (!confirm(t("catalog.confirmDelete", { name: p.name }))) return;
-    const { error } = await supabase.from("products").delete().eq("id", p.id);
-    if (error) return toast.error(t("common.error"));
+    try {
+      await api.delete(`ads/clients/${selectedClient?.id}/products/${p.id}`);
+    } catch {
+      return toast.error(t("common.error"));
+    }
     // ponytail: media files stay in storage after a delete; add cleanup if storage cost matters.
     load();
   };

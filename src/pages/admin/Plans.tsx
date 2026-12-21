@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { db } from "@/hooks/useModules";
+import { api } from "@/lib/api";
 import { formatPrice, makePlanId, parseCredits, parsePrice } from "@/modules/plans";
 
 interface Mod {
@@ -37,15 +37,10 @@ const Plans = () => {
   const { data, isLoading } = useQuery({
     queryKey: ["admin-plans"],
     queryFn: async () => {
-      const [m, p] = await Promise.all([
-        db.from("modules").select("id,name").order("sort"),
-        db.from("module_plans").select("id,module_id,name,price_usd,monthly_credits,active").order("name"),
-      ]);
-      if (m.error) throw m.error;
-      if (p.error) throw p.error;
+      const c = await api.get<{ modules: Mod[]; plans: Plan[] }>("modules");
       return {
-        modules: (m.data ?? []) as Mod[],
-        plans: ((p.data ?? []) as Plan[]).map((x) => ({ ...x, price_usd: Number(x.price_usd) })),
+        modules: c.modules,
+        plans: [...c.plans].sort((a, b) => a.name.localeCompare(b.name)).map((x) => ({ ...x, price_usd: Number(x.price_usd), monthly_credits: Number(x.monthly_credits ?? 0) })),
       };
     },
   });
@@ -58,7 +53,7 @@ const Plans = () => {
   };
 
   const setActive = async (p: Plan, active: boolean) => {
-    const { error } = await db.from("module_plans").update({ active }).eq("id", p.id);
+    const error = await api.put(`admin/module-plans/${p.id}`, { module_id: p.module_id, name: p.name, price_usd: p.price_usd, active }).then(() => null, (e) => e);
     await done(error);
   };
 
@@ -70,16 +65,12 @@ const Plans = () => {
     if (price === null) return toast.error(t("plans.invalidPrice"));
     const credits = parseCredits(form.credits);
     if (credits === null) return toast.error(t("plans.invalidCredits"));
-    const { error } = form.planId
-      ? await db.from("module_plans").update({ name, price_usd: price, monthly_credits: credits }).eq("id", form.planId)
-      : await db.from("module_plans").insert({
-          id: makePlanId(form.moduleId, name, plans.map((p) => p.id)),
-          module_id: form.moduleId,
-          name,
-          price_usd: price,
-          monthly_credits: credits,
-          active: true,
-        });
+    const id = form.planId ?? makePlanId(form.moduleId, name, plans.map((p) => p.id));
+    const active = plans.find((p) => p.id === id)?.active ?? true;
+    const error = await (async () => {
+      await api.put(`admin/module-plans/${id}`, { module_id: form.moduleId, name, price_usd: price, active });
+      if (hasCredits(form.moduleId)) await api.put(`studio/admin/plans/${id}/credits`, { monthly_credits: credits });
+    })().then(() => null, (e) => e);
     if (!error) setForm(null);
     await done(error, !error);
   };

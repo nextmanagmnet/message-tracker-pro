@@ -1,6 +1,6 @@
 {
   "title": "Promote this post",
-  "intro": "Send a request to our ads team. Nothing is spent when you send it.",
+  "intro": "Send an ad request. Nothing is spent until you approve it on the Campaigns page.",
   "platform": "Where should it run?",
   "platforms": { "tiktok": "TikTok", "meta": "Instagram and Facebook" },
   "goal": "What do you want?",
@@ -27,7 +27,7 @@
     "large": "A large group, like a big city."
   },
   "reachDisclaimer": "A rough guess only, based on an assumption and not on your real results. Real numbers can be lower or higher.",
-  "consent": "I understand this will spend money from my ad account only after the ads team confirms.",
+  "consent": "I understand money is spent from my ad account only when I press Approve and launch on the Campaigns page.",
   "send": "Send request",
   "sending": "Sending...",
   "cancel": "Close",
@@ -43,7 +43,7 @@
   },
   "done": {
     "title": "Request sent",
-    "body": "Our ads team will review it and contact you before anything runs. No money has been spent.",
+    "body": "Your request is saved. Open Campaigns to approve and launch it. No money has been spent yet.",
     "direct": "You also have the Ads app. You can set up this campaign yourself there.",
     "open": "Open the campaign launcher"
   }

@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { invokeFn } from "@/components/leads/shared";
 import { useAgency } from "@/hooks/useAgency";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 
 type Form = { maxDailyTransfer: string; paymentApprovalOver: string; paymentDailyCap: string };
 const DEFAULTS: Form = { maxDailyTransfer: "5000", paymentApprovalOver: "500", paymentDailyCap: "10000" };
@@ -22,21 +22,18 @@ export function SafetyLimitsCard({ agencyId }: { agencyId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    supabase
-      .from("agency_limits")
-      .select("max_daily_transfer, payment_approval_over, payment_daily_cap")
-      .eq("agency_id", agencyId)
-      .maybeSingle()
-      .then(({ data }) => {
+    api
+      .get<{ maxDailyTransfer: number; paymentApprovalOver: number; paymentDailyCap: number }>("wallet/limits", { agencyId })
+      .then((data) => {
         if (cancelled) return;
-        if (data)
-          setForm({
-            maxDailyTransfer: String(data.max_daily_transfer),
-            paymentApprovalOver: String(data.payment_approval_over),
-            paymentDailyCap: String(data.payment_daily_cap),
-          });
+        setForm({
+          maxDailyTransfer: String(data.maxDailyTransfer),
+          paymentApprovalOver: String(data.paymentApprovalOver),
+          paymentDailyCap: String(data.paymentDailyCap),
+        });
         setLoaded(true);
-      });
+      })
+      .catch(() => !cancelled && setLoaded(true));
     return () => {
       cancelled = true;
     };

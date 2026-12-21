@@ -21,7 +21,8 @@ import { RecentLaunches } from "@/components/launch/RecentLaunches";
 import { FundButton } from "@/components/funding/FundButton";
 import { useFormat } from "@/components/leads/shared";
 import { useAgency } from "@/hooks/useAgency";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
+import { CAMPAIGN_NUMBERS, numeric } from "@/components/ad-accounts/types";
 
 const icon = "w-5 h-5";
 
@@ -46,22 +47,24 @@ const LinkedAccount = () => {
 
   useEffect(() => {
     if (!clientId || !found) return;
-    supabase
-      .from("agency_client_links")
-      .select("can_run_ads")
-      .eq("client_id", clientId)
-      .eq("status", "active")
-      .maybeSingle()
-      .then(({ data }) => setUserAllows(data?.can_run_ads ?? false));
-  }, [clientId, found]);
+    if (!agencyId) return;
+    api
+      .get<{ can_run_ads: boolean }>(`ads/agencies/${agencyId}/links/${clientId}`)
+      .then((d) => setUserAllows(d.can_run_ads))
+      .catch(() => setUserAllows(false));
+  }, [agencyId, clientId, found]);
 
   useEffect(() => {
     if (!agencyId || !clientId || !found) return;
     let cancelled = false;
     setCampaigns(null);
-    supabase.rpc("agency_client_campaigns", { p_agency: agencyId, p_client: clientId }).then(({ data }) => {
-      if (!cancelled) setCampaigns([...(data ?? [])].sort((a, b) => Number(b.spend) - Number(a.spend)));
-    });
+    api
+      .get<Campaign[]>(`agencies/${agencyId}/linked-accounts/${clientId}/campaigns`)
+      .then((data) => numeric(data as unknown as Record<string, unknown>[], CAMPAIGN_NUMBERS) as unknown as Campaign[])
+      .catch(() => [] as Campaign[])
+      .then((data) => {
+        if (!cancelled) setCampaigns([...data].sort((a, b) => b.spend - a.spend));
+      });
     return () => {
       cancelled = true;
     };

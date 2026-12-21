@@ -7,7 +7,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { invokeFn } from "@/components/leads/shared";
+import { runStudioJob } from "@/modules/studio/api";
 import { cn } from "@/lib/utils";
 import {
   CATEGORIES, STEPS, emptySetup, normalizeHandle, stepValid, type BrandMode, type SetupState,
@@ -92,7 +92,7 @@ const Setup = () => {
       const bid = await save();
       const handle = normalizeHandle(s.instagram);
       // studio-strategy validates, stores the row (members have no INSERT on studio_strategies) and returns it.
-      const res = await invokeFn<{ strategy?: StudioStrategy }>("studio-strategy", {
+      const res = await runStudioJob<{ strategy?: StudioStrategy }>("strategy", {
         agencyId, brandId: bid,
         businessInfo: [`Category: ${s.category}`, s.description.trim(), handle ? `Instagram: @${handle}` : ""].filter(Boolean).join("\n"),
         competitors: s.competitors,

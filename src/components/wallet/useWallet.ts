@@ -5,6 +5,7 @@ export type WalletInfo = {
   currency: string;
   balance: number;
   referenceCode: string;
+  hasAdAccount: boolean;
   fundingAgencyId: string | null;
   settings: {
     commissionPercent: number;

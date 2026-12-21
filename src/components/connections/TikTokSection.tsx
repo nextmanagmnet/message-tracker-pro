@@ -17,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { invokeFn, isLimitError } from "@/components/leads/shared";
 import { TikTokBalanceCard } from "@/components/tiktok/TikTokBalanceCard";
 import { ConnectionCard } from "./ConnectionCard";
@@ -51,19 +51,14 @@ export function TikTokSection({
   const triedSetup = useRef(false);
 
   const load = useCallback(async () => {
-    const [a, p, m] = await Promise.all([
-      supabase.from("tiktok_accounts").select("id, advertiser_id, advertiser_name").eq("client_id", clientId),
-      supabase.from("tiktok_pixels").select("id, pixel_code").eq("client_id", clientId).maybeSingle(),
-      supabase
-        .from("agency_client_links")
-        .select("id, agency_name, advertiser_id, can_run_ads")
-        .eq("client_id", clientId)
-        .eq("status", "active"),
+    const [a, m] = await Promise.all([
+      api.get<{ tiktok: Account[]; pixel: { id: string; pixel_code: string } | null }>(`ads/clients/${clientId}/accounts`),
+      api.get<{ links: Managed[] }>(`ads/clients/${clientId}/managed-links`),
     ]);
-    setManaged(m.data ?? []);
-    setAccounts(a.data ?? []);
-    setPixelId(p.data?.id ?? null);
-    setPixelCode(p.data?.pixel_code ?? "");
+    setManaged(m.links);
+    setAccounts(a.tiktok);
+    setPixelId(a.pixel?.id ?? null);
+    setPixelCode(a.pixel?.pixel_code ?? "");
   }, [clientId]);
 
   useEffect(() => {
@@ -123,12 +118,15 @@ export function TikTokSection({
     const code = pixelCode.trim();
     if (!code) return toast.error(t("connections.tiktok.pixelRequired"));
     setSavingPixel(true);
-    const { data, error } = pixelId
-      ? await supabase.from("tiktok_pixels").update({ pixel_code: code }).eq("id", pixelId).select("id").single()
-      : await supabase.from("tiktok_pixels").insert({ client_id: clientId, pixel_code: code }).select("id").single();
+    let saved: { pixel: { id: string } };
+    try {
+      saved = await api.put(`ads/clients/${clientId}/pixel`, { pixel_code: code });
+    } catch {
+      setSavingPixel(false);
+      return toast.error(t("connections.tiktok.pixelFailed"));
+    }
     setSavingPixel(false);
-    if (error) return toast.error(t("connections.tiktok.pixelFailed"));
-    setPixelId(data.id);
+    setPixelId(saved.pixel.id);
     toast.success(t("connections.tiktok.pixelSaved"));
   };
 
@@ -152,16 +150,23 @@ export function TikTokSection({
 
   // Removes the login only; campaign history and the saved pixel stay, so connecting again picks up where it left off.
   const disconnect = async (account: Account) => {
-    const { error } = await supabase.from("tiktok_accounts").delete().eq("id", account.id);
+    try {
+      await api.delete(`ads/clients/${clientId}/accounts/${account.id}`);
+    } catch {
+      setRemoving(null);
+      return toast.error(t("connections.tiktok.disconnectFailed"));
+    }
     setRemoving(null);
-    if (error) return toast.error(t("connections.tiktok.disconnectFailed"));
     toast.success(t("connections.tiktok.disconnected"));
     load();
   };
 
   const setRunAds = async (m: Managed, allow: boolean) => {
     setManaged((all) => all.map((x) => (x.id === m.id ? { ...x, can_run_ads: allow } : x)));
-    const { error } = await supabase.rpc("set_link_run_ads", { p_client: clientId, p_allow: allow });
+    const error = await api.post(`clients/${clientId}/link-run-ads`, { allow }).then(
+      () => null,
+      (e: unknown) => e,
+    );
     if (error) {
       setManaged((all) => all.map((x) => (x.id === m.id ? { ...x, can_run_ads: !allow } : x)));
       toast.error(tl("managed.failed"));

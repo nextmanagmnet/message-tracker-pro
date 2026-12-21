@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAgency } from "@/hooks/useAgency";
-import { db } from "@/hooks/useModules";
+import { api } from "@/lib/api";
+import { balance as fetchBalance, list } from "@/modules/studio/api";
 import type { CreditCost, CreditEntry } from "@/modules/studio/plan";
 
 export type Plan = { id: string; name: string; price_usd: number | null; monthly_credits: number | null };
@@ -13,27 +14,25 @@ export function usePlanData() {
     enabled: !!agency?.id,
     queryFn: async () => {
       const id = agency!.id;
-      const [mod, am, plans, bal, entries, costs, grant] = await Promise.all([
-        db.from("modules").select("id").eq("id", "studio").maybeSingle(),
-        db.from("agency_modules").select("plan_id,module_id").eq("agency_id", id).eq("module_id", "studio").maybeSingle(),
-        db.from("module_plans").select("id,name,price_usd,monthly_credits").eq("module_id", "studio").eq("active", true).order("price_usd"),
-        db.rpc("studio_credit_balance", { p_agency: id }),
-        db.from("studio_credit_entries").select("id,delta,reason,note,created_at").eq("agency_id", id)
-          .order("created_at", { ascending: false }).limit(500),
-        db.from("studio_credit_costs").select("kind,quality,credits"),
-        db.from("studio_plan_grants").select("granted_at").eq("agency_id", id)
-          .order("period", { ascending: false }).limit(1).maybeSingle(),
+      const [cat, am, bal, entries, grants] = await Promise.allSettled([
+        api.get<{ plans: (Plan & { module_id: string; active: boolean })[] }>("modules"),
+        api.get<{ module_id: string; plan_id: string | null }[]>(`agencies/${id}/modules`),
+        fetchBalance(id),
+        list<CreditEntry>(id, "credit-entries", { limit: 500 }),
+        list<{ granted_at: string }>(id, "plan-grants", { limit: 1 }),
       ]);
-      if (mod.error && am.error && bal.error && entries.error && costs.error) throw new Error("load failed");
-      const planList = (plans.data ?? []) as Plan[];
-      const planId = am.data?.plan_id as string | null | undefined;
+      if ([cat, am, bal, entries].every((r) => r.status === "rejected")) throw new Error("load failed");
+      const ok = <T,>(r: PromiseSettledResult<T>) => (r.status === "fulfilled" ? r.value : null);
+      const planList = (ok(cat)?.plans ?? []).filter((p) => p.module_id === "studio" && p.active)
+        .sort((a, b) => (a.price_usd ?? 0) - (b.price_usd ?? 0));
+      const planId = ok(am)?.find((m) => m.module_id === "studio")?.plan_id;
       return {
-        plans: planList,
+        plans: planList as Plan[],
         current: planId ? planList.find((p) => p.id === planId) ?? null : null,
-        balance: bal.error || typeof bal.data !== "number" ? null : (bal.data as number),
-        entries: (entries.data ?? []) as CreditEntry[],
-        costs: (costs.data ?? []) as CreditCost[],
-        lastGrantAt: (grant.data?.granted_at as string | undefined) ?? null,
+        balance: ok(bal)?.balance ?? null,
+        entries: ok(entries) ?? [],
+        costs: (ok(bal)?.costs ?? []) as CreditCost[],
+        lastGrantAt: ok(grants)?.[0]?.granted_at ?? null,
       };
     },
   });

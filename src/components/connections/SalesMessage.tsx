@@ -5,8 +5,16 @@ import { Copy, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { DeliverySettings } from "./DeliverySettings";
+
+type OrderSettings = {
+  order_marker: string | null;
+  default_order_value: number | null;
+  default_order_currency: string | null;
+};
+const saveSettings = (clientId: string, body: Record<string, unknown>) =>
+  api.put(`ads/clients/${clientId}/order-settings`, body);
 
 // The message the business sends on every new order; WOB counts it as a sale and reports Purchase.
 export function SalesMessage({ clientId, canManage }: { clientId: string; canManage: boolean }) {
@@ -18,20 +26,18 @@ export function SalesMessage({ clientId, canManage }: { clientId: string; canMan
   const [savedDefault, setSavedDefault] = useState("|");
 
   useEffect(() => {
-    supabase
-      .from("clients")
-      .select("order_marker, default_order_value, default_order_currency")
-      .eq("id", clientId)
-      .maybeSingle()
-      .then(({ data }) => {
-        setMarker(data?.order_marker ?? "");
-        setSaved(data?.order_marker ?? "");
-        const a = data?.default_order_value != null ? String(data.default_order_value) : "";
-        const c = data?.default_order_currency ?? "";
+    api
+      .get<{ settings: OrderSettings }>(`ads/clients/${clientId}/order-settings`)
+      .then(({ settings: data }) => {
+        setMarker(data.order_marker ?? "");
+        setSaved(data.order_marker ?? "");
+        const a = data.default_order_value != null ? String(data.default_order_value) : "";
+        const c = data.default_order_currency ?? "";
         setAmount(a);
         setCurrency(c);
         setSavedDefault(`${a}|${c}`);
-      });
+      })
+      .catch(() => {});
   }, [clientId]);
 
   const saveDefault = async () => {
@@ -40,11 +46,11 @@ export function SalesMessage({ clientId, canManage }: { clientId: string; canMan
     const empty = value === null && code === null;
     if (!empty && !(value !== null && value > 0 && code && /^[A-Z]{3}$/.test(code)))
       return toast.error(t("sales.defaultInvalid"));
-    const { error } = await supabase
-      .from("clients")
-      .update({ default_order_value: value, default_order_currency: code })
-      .eq("id", clientId);
-    if (error) return toast.error(t("common.error"));
+    try {
+      await saveSettings(clientId, { default_order_value: value, default_order_currency: code });
+    } catch {
+      return toast.error(t("common.error"));
+    }
     setCurrency(code ?? "");
     setSavedDefault(`${value ?? ""}|${code ?? ""}`);
     toast.success(t("sales.saved"));
@@ -55,8 +61,11 @@ export function SalesMessage({ clientId, canManage }: { clientId: string; canMan
   const save = async () => {
     const value = marker.trim();
     if (value.length < 4) return toast.error(t("sales.tooShort"));
-    const { error } = await supabase.from("clients").update({ order_marker: value }).eq("id", clientId);
-    if (error) return toast.error(t("common.error"));
+    try {
+      await saveSettings(clientId, { order_marker: value });
+    } catch {
+      return toast.error(t("common.error"));
+    }
     setSaved(value);
     toast.success(t("sales.saved"));
   };

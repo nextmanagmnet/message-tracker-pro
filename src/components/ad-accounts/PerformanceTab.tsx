@@ -7,10 +7,26 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useFormat } from "@/components/leads/shared";
 import { CampaignsTable, type Campaign } from "./CampaignsTable";
-import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
+import { CAMPAIGN_NUMBERS, numeric } from "./types";
+import { api } from "@/lib/api";
 
-type Metric = Database["public"]["Functions"]["agency_client_metrics"]["Returns"][number];
+type Metric = {
+  link_id: string;
+  client_id: string;
+  advertiser_id: string;
+  advertiser_name: string;
+  linked_at: string;
+  spend: number;
+  clicks: number;
+  impressions: number;
+  chats: number;
+  real_chats: number;
+  qualified: number;
+  orders: number;
+  revenue: number;
+  currency: string | null;
+  last_synced: string | null;
+};
 
 const sum = (rows: Metric[], k: "spend" | "clicks" | "chats" | "qualified" | "orders" | "revenue") =>
   rows.reduce((s, r) => s + Number(r[k] ?? 0), 0);
@@ -24,11 +40,16 @@ export function PerformanceTab({ agencyId }: { agencyId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    supabase.rpc("agency_client_metrics", { p_agency: agencyId }).then(({ data, error }) => {
-      if (cancelled) return;
-      if (error) toast.error(t("common.error"));
-      setRows([...(data ?? [])].sort((a, b) => Number(b.spend) - Number(a.spend)));
-    });
+    api
+      .get<Metric[]>(`agencies/${agencyId}/linked-accounts`)
+      .then((data) => numeric(data as unknown as Record<string, unknown>[], CAMPAIGN_NUMBERS) as unknown as Metric[])
+      .catch(() => {
+        toast.error(t("common.error"));
+        return [] as Metric[];
+      })
+      .then((data) => {
+        if (!cancelled) setRows([...data].sort((a, b) => b.spend - a.spend));
+      });
     return () => {
       cancelled = true;
     };
@@ -38,9 +59,13 @@ export function PerformanceTab({ agencyId }: { agencyId: string }) {
     if (!open) return;
     let cancelled = false;
     setCampaigns(null);
-    supabase.rpc("agency_client_campaigns", { p_agency: agencyId, p_client: open.client_id }).then(({ data }) => {
-      if (!cancelled) setCampaigns([...(data ?? [])].sort((a, b) => Number(b.spend) - Number(a.spend)));
-    });
+    api
+      .get<Campaign[]>(`agencies/${agencyId}/linked-accounts/${open.client_id}/campaigns`)
+      .then((data) => numeric(data as unknown as Record<string, unknown>[], CAMPAIGN_NUMBERS) as unknown as Campaign[])
+      .catch(() => [] as Campaign[])
+      .then((data) => {
+        if (!cancelled) setCampaigns([...data].sort((a, b) => b.spend - a.spend));
+      });
     return () => {
       cancelled = true;
     };

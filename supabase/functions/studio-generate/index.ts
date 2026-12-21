@@ -5,7 +5,7 @@ import { authorizeAgencyAdmin } from "../_shared/auth.ts";
 import { withCors } from "../_shared/cors.ts";
 import { buildImageRequest, getProvider, type Quality } from "../_shared/studio/providers.ts";
 
-// Body: { agencyId, kind: 'image'|'carousel', quality: 'fast'|'best', prompt, brandId? }.
+// Body: { agencyId, kind: 'image'|'carousel', quality: 'fast'|'best', prompt, brandId?, aspectRatio?: '1:1'|'4:5'|'9:16'|'16:9' }.
 // Draws NO text or logos: the renderer does that later. Nothing is posted or published here.
 const EXT: Record<string, string> = { "image/svg+xml": "svg", "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 const FETCH_TIMEOUT_MS = 20_000;
@@ -29,6 +29,10 @@ Deno.serve(
       if (quality !== "fast" && quality !== "best") return json({ error: "quality must be fast or best" }, 400);
       if (typeof prompt !== "string" || prompt.trim().length < 3 || prompt.length > 2000)
         return json({ error: "Describe the picture (3 to 2000 characters)" }, 400);
+      // Optional shape of the picture. A carousel is always 4:5 so its slides match.
+      const ASPECTS = ["1:1", "4:5", "9:16", "16:9"] as const;
+      if (body.aspectRatio != null && !ASPECTS.includes(body.aspectRatio)) return json({ error: "Invalid aspectRatio" }, 400);
+      const aspectRatio: (typeof ASPECTS)[number] = kind === "carousel" ? "4:5" : (body.aspectRatio ?? "1:1");
       if (brandId != null) {
         if (typeof brandId !== "string") return json({ error: "Invalid brandId" }, 400);
         const { data: brand } = await supabase
@@ -61,7 +65,7 @@ Deno.serve(
         const r = buildImageRequest({
           prompt: count > 1 ? `${prompt.trim()}\n(Slide ${i + 1} of ${count}, same visual style.)` : prompt,
           quality,
-          aspectRatio: kind === "carousel" ? "4:5" : "1:1",
+          aspectRatio,
         });
         const out = await provider.generate(r);
         const bytes = out.bytes ?? (await download(out.url));
@@ -79,7 +83,7 @@ Deno.serve(
             job_id: jobId,
             kind: "image",
             storage_path: path,
-            meta: { slide: i + 1, of: count, provider: provider.id, contentType: out.contentType },
+            meta: { slide: i + 1, of: count, provider: provider.id, contentType: out.contentType, aspectRatio },
             approved: false,
           })
           .select()

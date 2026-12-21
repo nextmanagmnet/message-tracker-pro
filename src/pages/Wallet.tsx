@@ -6,12 +6,13 @@ import { useFormat } from "@/components/leads/shared";
 import { CopyCode } from "@/components/wallet/CopyCode";
 import { WalletHistory } from "@/components/wallet/WalletHistory";
 import { useWallet } from "@/components/wallet/useWallet";
+import { WhishPay } from "@/components/wallet/WhishPay";
 
 const Wallet = () => {
   const { t } = useTranslation("wallet");
   const f = useFormat();
   const { selectedClient } = useAgency();
-  const { info, failed } = useWallet(selectedClient?.id);
+  const { info, failed, reload } = useWallet(selectedClient?.id);
   const s = info?.settings ?? null;
 
   return (
@@ -59,6 +60,7 @@ const Wallet = () => {
                 </p>
               )}
               <p className="text-xs text-muted-foreground">{t("creditNote")}</p>
+              <WhishPay clientId={selectedClient.id} currency={info.currency} onCredited={reload} />
             </section>
           </div>
           <WalletHistory clientId={selectedClient.id} currency={info.currency} reloadKey={info.balance} />

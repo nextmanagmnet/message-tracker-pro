@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { db } from "@/hooks/useModules";
+import { api } from "@/lib/api";
 import { parsePct } from "@/modules/review";
 
 export type StudioSettings = { reviewed: boolean; review_sample_pct: number };
@@ -36,9 +36,9 @@ export const StudioSettingsDialog = ({
     const n = parsePct(pct);
     if (n === null) return toast.error(t("customers.invalidPct"));
     setSaving(true);
-    const { error } = await db.from("studio_settings").upsert({ agency_id: agencyId, reviewed, review_sample_pct: n });
+    const failed = await api.put(`studio/admin/${agencyId}/settings`, { reviewed, review_sample_pct: n }).then(() => false, () => true);
     setSaving(false);
-    if (error) return toast.error(t("customers.settingsFailed"));
+    if (failed) return toast.error(t("customers.settingsFailed"));
     toast.success(t("customers.settingsSaved"));
     onDone();
     onClose();

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 
 type Trigger = "confirmation" | "delivery";
 type Phrases = { order: string; delivery: string; return: string };
@@ -18,24 +18,25 @@ export function DeliverySettings({ clientId, canManage }: { clientId: string; ca
   const [saved, setSaved] = useState<Phrases>({ order: "", delivery: "", return: "" });
 
   useEffect(() => {
-    supabase
-      .from("clients")
-      .select("purchase_trigger, order_marker, delivery_marker, return_marker")
-      .eq("id", clientId)
-      .maybeSingle()
-      .then(({ data }) => {
-        setTrigger(data?.purchase_trigger === "delivery" ? "delivery" : "confirmation");
+    api
+      .get<{ settings: Record<string, string | null> }>(`ads/clients/${clientId}/order-settings`)
+      .then(({ settings: data }) => {
+        setTrigger(data.purchase_trigger === "delivery" ? "delivery" : "confirmation");
         setSaved({
-          order: data?.order_marker ?? "",
-          delivery: data?.delivery_marker ?? "",
-          return: data?.return_marker ?? "",
+          order: data.order_marker ?? "",
+          delivery: data.delivery_marker ?? "",
+          return: data.return_marker ?? "",
         });
-      });
+      })
+      .catch(() => undefined);
   }, [clientId]);
 
   const saveTrigger = async (next: Trigger) => {
-    const { error } = await supabase.from("clients").update({ purchase_trigger: next }).eq("id", clientId);
-    if (error) return toast.error(t("features:common.error"));
+    try {
+      await api.put(`ads/clients/${clientId}/order-settings`, { purchase_trigger: next });
+    } catch {
+      return toast.error(t("features:common.error"));
+    }
     setTrigger(next);
     toast.success(t("trigger.saved"));
   };
@@ -45,8 +46,11 @@ export function DeliverySettings({ clientId, canManage }: { clientId: string; ca
     const others = (["order", "delivery", "return"] as const).filter((k) => k !== kind).map((k) => saved[k]);
     if (others.some((o) => o.trim().toLowerCase() === value.toLowerCase())) return toast.error(t("phrases.same"));
     const column = kind === "delivery" ? { delivery_marker: value } : { return_marker: value };
-    const { error } = await supabase.from("clients").update(column).eq("id", clientId);
-    if (error) return toast.error(t("features:common.error"));
+    try {
+      await api.put(`ads/clients/${clientId}/order-settings`, column);
+    } catch {
+      return toast.error(t("features:common.error"));
+    }
     setSaved((s) => ({ ...s, [kind]: value }));
     toast.success(t("trigger.saved"));
   };

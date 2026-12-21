@@ -6,8 +6,8 @@ import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Chip } from "@/components/studio/StudioBits";
-import { signedUrl, type StudioBrand } from "@/components/studio/useStudioBrand";
-import { supabase } from "@/integrations/supabase/client";
+import type { StudioBrand } from "@/components/studio/useStudioBrand";
+import { signStudioPath, uploadStudioFile } from "@/modules/studio/api";
 import { inlineImage, parseCreateError } from "@/modules/studio/create";
 import { addPostFromAsset, saveAsset } from "@/modules/studio/saveAsset";
 import { weekStartOf } from "@/modules/studio/week";
@@ -36,7 +36,7 @@ export const EditorStep = ({ agencyId, brand, bgUrl, onBack }: Props) => {
     let live = true;
     void (async () => {
       const b = await inlineImage(bgUrl, (u) => fetch(u));
-      const lp = brand?.logo_path ? await signedUrl(brand.logo_path) : null;
+      const lp = brand?.logo_path ? await signStudioPath(brand.logo_path) : null;
       const l = lp ? await inlineImage(lp, (u) => fetch(u)) : undefined;
       if (live) { setBg(b); setLogo(l); }
     })();
@@ -58,9 +58,7 @@ export const EditorStep = ({ agencyId, brand, bgUrl, onBack }: Props) => {
     try {
       const { width, height } = CANVAS_PRESETS[canvas];
       const blob = await svgToPngBlob(renderPostSvg(spec), width, height);
-      const path = `${agencyId}/final/${Date.now()}.png`;
-      const up = await supabase.storage.from("studio-brand").upload(path, blob, { contentType: "image/png" });
-      if (up.error) throw up.error;
+      const path = await uploadStudioFile(agencyId, blob);
       const { headline: h, subline: s, cta: c } = spec;
       try {
         setAssetId(await saveAsset(agencyId, path, "image", { spec: { canvas, headline: h, subline: s, cta: c } }));

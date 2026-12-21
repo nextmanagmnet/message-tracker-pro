@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { db } from "@/hooks/useModules";
+import { api } from "@/lib/api";
+import { list } from "@/modules/studio/api";
 import type { InsightMetric, InsightPost } from "../../../../supabase/functions/_shared/studio/insights";
 import type { MetricValues } from "@/modules/studio/results";
 
@@ -11,13 +12,11 @@ export function useResultsData(agencyId: string | undefined, brandId: string | u
     queryKey: ["studio-results", agencyId, brandId],
     enabled: !!agencyId && !!brandId,
     queryFn: async () => {
-      const p = await db.from("studio_posts")
-        .select("id,title,caption,hashtags,headline,format,scheduled_for,created_at,status")
-        .eq("brand_id", brandId).order("created_at", { ascending: false }).limit(500);
-      if (p.error) throw p.error;
-      const m = await db.from("studio_post_metrics").select("*").eq("agency_id", agencyId).limit(5000);
-      if (m.error) throw m.error;
-      return { posts: (p.data ?? []) as ResultPost[], metrics: (m.data ?? []) as InsightMetric[] };
+      const [posts, metrics] = await Promise.all([
+        list<ResultPost>(agencyId!, "posts", { brand_id: brandId, limit: 500 }),
+        list<InsightMetric>(agencyId!, "metrics", { limit: 500 }),
+      ]);
+      return { posts, metrics };
     },
   });
 }
@@ -27,10 +26,7 @@ export function useSaveMetrics(agencyId: string | undefined) {
   return useMutation({
     mutationFn: async (rows: { postId: string; values: MetricValues; source: "manual" | "import" }[]) => {
       if (!agencyId) throw new Error("no agency");
-      const { error } = await db.from("studio_post_metrics").insert(
-        rows.map((r) => ({ agency_id: agencyId, post_id: r.postId, source: r.source, ...r.values })),
-      );
-      if (error) throw error;
+      for (const r of rows) await api.post(`studio/${agencyId}/metrics`, { postId: r.postId, source: r.source, ...r.values });
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["studio-results"] }),
   });

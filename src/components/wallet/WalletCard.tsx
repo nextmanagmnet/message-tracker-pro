@@ -1,10 +1,9 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Plus, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useFormat } from "@/components/leads/shared";
-import { supabase } from "@/integrations/supabase/client";
+
 import { cn } from "@/lib/utils";
 import { useWallet } from "./useWallet";
 
@@ -13,19 +12,7 @@ export function WalletCard({ clientId, className }: { clientId: string; classNam
   const { t } = useTranslation("wallet");
   const f = useFormat();
   const { info } = useWallet(clientId);
-  const [hasTikTok, setHasTikTok] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    supabase
-      .from("tiktok_accounts")
-      .select("id", { count: "exact", head: true })
-      .eq("client_id", clientId)
-      .then(({ count }) => !cancelled && setHasTikTok((count ?? 0) > 0));
-    return () => {
-      cancelled = true;
-    };
-  }, [clientId]);
+  const hasTikTok = info ? info.hasAdAccount : null;
 
   if (!info || hasTikTok === null || (!hasTikTok && info.balance <= 0)) return null;
 

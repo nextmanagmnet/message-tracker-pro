@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { db } from "@/hooks/useModules";
-import { invokeFn } from "@/components/leads/shared";
-import { signedUrl } from "@/components/studio/useStudioBrand";
+import { api } from "@/lib/api";
+import { generateAssets, list, one, runStudioJob, signStudioPath as signedUrl } from "@/modules/studio/api";
 import { getAssetUrl } from "@/components/studio/library/useAssetUrl";
 import { downloadName, type Asset } from "@/modules/studio/library";
 import { setPostAssets } from "@/modules/studio/saveAsset";
@@ -15,11 +14,9 @@ export function usePosts(agencyId: string | undefined, from: string, to: string)
     queryKey: [KEY, agencyId, from, to],
     enabled: !!agencyId,
     queryFn: async () => {
-      const r = await db.from("studio_posts").select("*").eq("agency_id", agencyId!)
-        .gte("week_start", from).lte("week_start", to).order("scheduled_for", { ascending: true, nullsFirst: false })
-        .order("created_at", { ascending: true });
-      if (r.error) throw r.error;
-      return (r.data ?? []) as StudioPost[];
+      const rows = await list<StudioPost>(agencyId!, "posts", { from, to, limit: 500 });
+      // oldest first, scheduled ones by their time (the server returns newest first)
+      return rows.sort((a, b) => (a.scheduled_for ?? "9").localeCompare(b.scheduled_for ?? "9") || a.created_at.localeCompare(b.created_at));
     },
   });
 }
@@ -28,32 +25,30 @@ export function usePostActions() {
   const qc = useQueryClient();
   const done = () => qc.invalidateQueries({ queryKey: [KEY] });
   const setStatus = useMutation({
-    mutationFn: async (v: { id: string; status: PostStatus; note?: string }) => {
-      const r = await db.rpc("studio_set_post_status", { p_post: v.id, p_status: v.status, p_note: v.note ?? null });
-      if (r.error) throw r.error;
+    mutationFn: async (v: { agencyId: string; id: string; status: PostStatus; note?: string }) => {
+      await api.post(`studio/${v.agencyId}/posts/${v.id}/status`, { status: v.status, note: v.note ?? null });
     },
     onSuccess: done,
   });
   const update = useMutation({
-    mutationFn: async (v: { id: string; patch: Partial<Pick<StudioPost, "caption" | "hashtags" | "headline" | "cta" | "scheduled_for">> }) => {
-      const r = await db.from("studio_posts").update(v.patch).eq("id", v.id);
-      if (r.error) throw r.error;
+    mutationFn: async (v: { agencyId: string; id: string; patch: Partial<Pick<StudioPost, "caption" | "hashtags" | "headline" | "cta" | "scheduled_for">> }) => {
+      await api.patch(`studio/${v.agencyId}/posts/${v.id}`, v.patch);
     },
     onSuccess: done,
   });
   const makeWeek = useMutation({
-    mutationFn: (v: { agencyId: string; brandId: string; weekStart: string; regenerate?: boolean }) => invokeFn("studio-week", v),
+    mutationFn: (v: { agencyId: string; brandId: string; weekStart: string; regenerate?: boolean }) => runStudioJob("week", v),
     onSuccess: done,
   });
   // New picture from the post's own prompt; the post then points at the new asset.
   const regenPicture = useMutation({
     mutationFn: async (v: { post: StudioPost; quality: "fast" | "best" }) => {
-      const r = await invokeFn<{ assets: { id: string }[] }>("studio-generate", {
+      const r = await generateAssets({
         agencyId: v.post.agency_id, kind: "image", quality: v.quality, prompt: v.post.prompt, brandId: v.post.brand_id,
       });
       const id = r.assets?.[0]?.id;
       if (!id) throw new Error("no asset");
-      await setPostAssets(v.post.id, [id]);
+      await setPostAssets(v.post.agency_id, v.post.id, [id]);
     },
     onSuccess: done,
   });
@@ -61,12 +56,10 @@ export function usePostActions() {
 }
 
 /** Saves the post's first picture (signed download URL). Returns false when the post has no picture. */
-export async function downloadPostImage(assetId: string | undefined): Promise<boolean> {
+export async function downloadPostImage(agencyId: string, assetId: string | undefined): Promise<boolean> {
   if (!assetId) return false;
-  const r = await db.from("studio_assets").select("id,kind,storage_path,created_at").eq("id", assetId).maybeSingle();
-  if (r.error) throw r.error;
-  if (!r.data) return false;
-  const a = r.data as Pick<Asset, "id" | "kind" | "storage_path" | "created_at">;
+  const a = await one<Asset>(agencyId, "assets", { id: assetId });
+  if (!a) return false;
   const url = await getAssetUrl(a.storage_path, downloadName({ ...a, job_id: null, meta: null, approved: false }));
   if (!url) throw new Error("no url");
   window.location.assign(url);
@@ -74,14 +67,14 @@ export async function downloadPostImage(assetId: string | undefined): Promise<bo
 }
 
 /** Signed URL of the post's first picture, or null when it has none yet. */
-export function usePostImage(assetId: string | undefined) {
+export function usePostImage(agencyId: string | undefined, assetId: string | undefined) {
   return useQuery({
     queryKey: ["studio-post-image", assetId],
-    enabled: !!assetId,
+    enabled: !!assetId && !!agencyId,
     staleTime: 30 * 60 * 1000,
     queryFn: async () => {
-      const r = await db.from("studio_assets").select("storage_path").eq("id", assetId!).maybeSingle();
-      return r.data?.storage_path ? await signedUrl(r.data.storage_path as string) : null;
+      const a = await one<Asset>(agencyId!, "assets", { id: assetId! });
+      return a?.storage_path ? await signedUrl(a.storage_path) : null;
     },
   });
 }

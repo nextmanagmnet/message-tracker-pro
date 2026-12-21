@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { db } from "@/hooks/useModules";
+import { list } from "@/modules/studio/api";
 import { cn } from "@/lib/utils";
 import { isLive, type Character, type Consent } from "@/modules/studio/ugc/consent";
 
@@ -14,13 +14,9 @@ export function CharacterPicker({ agencyId, value, onChange }: {
   const q = useQuery({
     queryKey: ["studio-characters", agencyId],
     queryFn: async () => {
-      const [c, k] = await Promise.all([
-        db.from("studio_characters").select("id,name,consent_id,reference_asset_ids").eq("agency_id", agencyId).order("created_at", { ascending: false }),
-        db.from("studio_consents").select("id,subject_name,relation,revoked_at,created_at").eq("agency_id", agencyId),
-      ]);
-      if (c.error || k.error) throw c.error ?? k.error;
-      const consents = new Map(((k.data ?? []) as Consent[]).map((x) => [x.id, x]));
-      return ((c.data ?? []) as Character[]).map((ch) => ({ ch, live: isLive(consents.get(ch.consent_id)) }));
+      const [c, k] = await Promise.all([list<Character>(agencyId, "characters"), list<Consent>(agencyId, "consents")]);
+      const consents = new Map(k.map((x) => [x.id, x]));
+      return c.map((ch) => ({ ch, live: isLive(consents.get(ch.consent_id)) }));
     },
   });
   if (q.isError) return <p className="text-sm text-muted-foreground">{t("loadFailed")}</p>;

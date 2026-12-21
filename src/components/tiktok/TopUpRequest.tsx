@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError, invokeFn, useFormat } from "@/components/leads/shared";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useWallet } from "@/components/wallet/useWallet";
 
@@ -59,14 +59,8 @@ export function TopUpRequest({
   const [quoting, setQuoting] = useState(false);
 
   const loadRequests = useCallback(async () => {
-    const { data } = await supabase
-      .from("topup_requests")
-      .select("id, amount, currency, status, created_at")
-      .eq("client_id", clientId)
-      .eq("advertiser_id", advertiserId)
-      .order("created_at", { ascending: false })
-      .limit(4);
-    setRequests((data ?? []) as Row[]);
+    const data = await api.get<Row[]>("topup-requests", { clientId, advertiserId, limit: 4 }).catch(() => []);
+    setRequests(data);
   }, [clientId, advertiserId]);
 
   useEffect(() => {

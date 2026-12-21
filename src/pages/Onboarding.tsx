@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Bot, Check, Megaphone, MessageCircle, PartyPopper } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { useAgency } from "@/hooks/useAgency";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand/Logo";
@@ -23,17 +23,11 @@ const Onboarding = () => {
 
   const refresh = useCallback(async () => {
     if (!selectedClient) return;
-    const id = selectedClient.id;
-    const head = { count: "exact" as const, head: true };
-    const has = ({ count, error }: { count: number | null; error: unknown }) => !error && (count ?? 0) > 0;
-    const [wa, tt, mt, ai] = await Promise.all([
-      supabase.from("whatsapp_numbers").select("id", head).eq("client_id", id).eq("status", "connected"),
-      supabase.from("tiktok_accounts").select("id", head).eq("client_id", id),
-      supabase.from("meta_accounts").select("id", head).eq("client_id", id),
-      supabase.from("ai_agent_settings").select("id", head).eq("client_id", id),
-    ]);
-    const [whatsapp, tiktok, meta] = [has(wa), has(tt), has(mt)];
-    setDone({ whatsapp, tiktok, meta, ai: has(ai) });
+    try {
+      setDone(await api.get<typeof done>(`clients/${selectedClient.id}/setup-status`));
+    } catch {
+      /* keep the last known state */
+    }
   }, [selectedClient]);
 
   useEffect(() => {

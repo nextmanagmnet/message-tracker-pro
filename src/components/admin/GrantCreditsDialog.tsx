@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { db } from "@/hooks/useModules";
+import { api } from "@/lib/api";
 
 const REASONS = ["plan_grant", "purchase", "adjustment"] as const;
 
@@ -29,8 +29,8 @@ export const GrantCreditsDialog = ({
     if (!/^-?\d+$/.test(amount.trim()) || n === 0 || (reason !== "adjustment" && n < 0)) {
       return toast.error(t("customers.invalidAmount"));
     }
-    const { error } = await db.rpc("studio_grant_credits", { p_agency: agencyId, p_amount: n, p_reason: reason });
-    if (error) return toast.error(t("customers.grantFailed"));
+    const failed = await api.post("studio/admin/grant", { agencyId, amount: n, reason }).then(() => false, () => true);
+    if (failed) return toast.error(t("customers.grantFailed"));
     toast.success(t("customers.granted"));
     setAmount("");
     onDone();

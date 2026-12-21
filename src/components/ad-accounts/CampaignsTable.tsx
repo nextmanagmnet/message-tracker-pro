@@ -2,9 +2,20 @@ import { useTranslation } from "react-i18next";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useFormat } from "@/components/leads/shared";
-import type { Database } from "@/integrations/supabase/types";
 
-export type Campaign = Database["public"]["Functions"]["agency_client_campaigns"]["Returns"][number];
+export type Campaign = {
+  campaign_id: string;
+  campaign_name: string;
+  spend: number;
+  clicks: number;
+  impressions: number;
+  chats: number;
+  real_chats: number;
+  qualified: number;
+  orders: number;
+  revenue: number;
+};
+
 
 /** Campaign numbers of a linked user's ad account. `campaigns` is null while loading. */
 export function CampaignsTable({ campaigns, currency }: { campaigns: Campaign[] | null; currency?: string }) {

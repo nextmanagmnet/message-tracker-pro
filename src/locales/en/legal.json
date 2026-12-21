@@ -1,0 +1,42 @@
+{
+  "updated": "Last updated: 16 November 2026",
+  "contactLine": "Questions or requests: nextmanagmnet@gmail.com",
+  "back": "Back to WOB",
+  "privacy": {
+    "title": "Privacy Policy",
+    "sections": [
+      { "h": "Who we are", "p": "WOB (World of Business) provides a platform that helps businesses manage their social media, advertising and customer chats. This policy explains what we collect when you use WOB and WOB Studio, and what we do with it." },
+      { "h": "What we collect", "p": "Your account details (name, email). The business information you enter (brand name, logo, colors, products). The content you create or approve (posts, images, videos, captions). If you connect accounts, we receive what you allow: your Facebook Pages and Instagram professional accounts, their posts and performance numbers, and your ad accounts with their campaigns and spend. Customer chats you connect to WOB, and the leads and orders detected from them." },
+      { "h": "How we use it", "p": "To run the features you ask for: create content, publish only what you approve, run the ad campaigns you approve, and show your results. To keep the service secure and to fix problems. We do not sell your data and we do not use it to advertise third-party products to you." },
+      { "h": "Connected accounts and Meta data", "p": "You connect your own accounts through the official Meta login and can choose what to allow. Access tokens are stored on our servers only and are never shown in your browser. We use Meta data only to provide the features above. You can disconnect an account at any time in Studio, and disconnecting stops our access." },
+      { "h": "Sharing", "p": "We share data only with service providers that help us run WOB (hosting, database, AI generation, messaging and payment processing) and with the platforms you connect (Meta, TikTok) to carry out the actions you approve. We may disclose data if the law requires it." },
+      { "h": "How long we keep it", "p": "We keep your data while your account is active. When you ask us to delete it, we delete it as described on our Data Deletion page, except where the law requires us to keep a record." },
+      { "h": "Your rights", "p": "You can ask to see, correct or delete your data, or to disconnect any account. Use the contact email below, or the steps on the Data Deletion page." },
+      { "h": "Security", "p": "We use access controls, encrypted connections and server-side storage of secrets. No system is perfectly secure, so we also ask you to protect your login." },
+      { "h": "Changes", "p": "If we change this policy we will update the date above and, for important changes, tell you in the app." }
+    ]
+  },
+  "terms": {
+    "title": "Terms of Service",
+    "sections": [
+      { "h": "Using WOB", "p": "By creating an account you agree to these terms. You must be able to enter a binding agreement and you are responsible for your account and for who you give access to." },
+      { "h": "Your content and accounts", "p": "You own what you upload and create. You confirm you have the right to use the images, logos, names and faces you provide, and that you will follow the rules of Meta, TikTok and any platform you connect. You are responsible for what is published from your accounts." },
+      { "h": "AI-generated content", "p": "WOB Studio creates content with AI. It can contain mistakes. Nothing is published and no ad runs until you approve it. Please review every post and ad before approving." },
+      { "h": "Credits, plans and payments", "p": "Plans include monthly credits. Extra credits can be bought. Credits and fees are shown in the app before you spend them. Ad spend is your own money, paid to the ad platform, and is separate from your plan." },
+      { "h": "Not allowed", "p": "Illegal, misleading, hateful or harmful content, content that infringes other people's rights, and misuse or attempts to break the service." },
+      { "h": "No guarantee of results", "p": "We work to give you a good service but we cannot promise any level of sales, followers or ad results." },
+      { "h": "Stopping", "p": "You can stop using WOB and delete your data at any time. We may suspend an account that breaks these terms." },
+      { "h": "Liability", "p": "To the extent the law allows, WOB is not liable for indirect losses, and our total liability is limited to what you paid us in the previous 3 months." },
+      { "h": "Changes", "p": "We may update these terms. Continuing to use WOB after an update means you accept it." }
+    ]
+  },
+  "deletion": {
+    "title": "Data Deletion",
+    "sections": [
+      { "h": "Disconnect a Facebook or Instagram account", "p": "Open WOB Studio, go to Accounts and choose Disconnect next to the account. We stop using it and delete the stored access token. You can also remove WOB Studio in your Facebook settings under Apps and Websites." },
+      { "h": "Delete all your data", "p": "Email nextmanagmnet@gmail.com from the address on your account with the subject \"Delete my data\". Tell us which account or business to delete. We confirm by email and delete your account data, your content, your connected-account tokens and the data we received from Meta within 30 days." },
+      { "h": "What may be kept", "p": "Records we must keep by law (for example payment records) are kept for the legal period and then deleted." },
+      { "h": "Deletion requests from Meta", "p": "If you remove WOB Studio from your Facebook account, send us the request by email as above and we delete the data linked to that connection." }
+    ]
+  }
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { useFormat } from "@/components/leads/shared";
 import { cn } from "@/lib/utils";
 import { entryKind } from "@/lib/wallet";
@@ -30,15 +30,12 @@ export function WalletHistory({
 
   useEffect(() => {
     let cancelled = false;
-    supabase
-      .from("wallet_entries")
-      .select("id, amount, balance_after, kind, note, created_at")
-      .eq("client_id", clientId)
-      .order("created_at", { ascending: false })
-      .limit(50)
-      .then(({ data }) => {
-        if (!cancelled) setRows(data ?? []);
-      });
+    api
+      .get<Entry[]>("wallet/entries", { clientId, limit: 50 })
+      .then((data) => {
+        if (!cancelled) setRows(data);
+      })
+      .catch(() => !cancelled && setRows([]));
     return () => {
       cancelled = true;
     };

@@ -33,8 +33,8 @@ export const MotionFields = (p: Props) => {
     if (!user) return;
     setSaving(true);
     try {
-      const { consent } = await createConsent({ agencyId: p.agencyId, userId: user.id, ...f });
-      const ch = await createCharacter({ agencyId: p.agencyId, name: f.subjectName, consentId: consent.id });
+      const { consent, assetIds } = await createConsent({ agencyId: p.agencyId, userId: user.id, ...f });
+      const ch = await createCharacter({ agencyId: p.agencyId, name: f.subjectName, consentId: consent.id, referenceAssetIds: assetIds });
       await qc.invalidateQueries({ queryKey: ["studio-characters", p.agencyId] });
       p.setCharacterId(ch.id);
       setConsentOpen(false);

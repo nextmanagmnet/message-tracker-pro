@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Bell } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { useAgency } from "@/hooks/useAgency";
 
 // Tells the agency that clients are waiting for a top-up approval. Only for staff who can approve in Funding.
@@ -17,14 +17,12 @@ export function TopUpRequestsBanner({ className }: { className?: string }) {
     if (!eligible || !agency?.id) return;
     let cancelled = false;
     const load = () =>
-      supabase
-        .from("topup_requests")
-        .select("id", { count: "exact", head: true })
-        .eq("funding_agency_id", agency.id)
-        .eq("status", "pending")
-        .then(({ count: n }) => {
-          if (!cancelled) setCount(n ?? 0);
-        });
+      api
+        .get<unknown[]>("topup-requests", { agencyId: agency.id, status: "pending", limit: 200 })
+        .then((rows) => {
+          if (!cancelled) setCount(rows.length);
+        })
+        .catch(() => undefined);
     void load();
     const id = setInterval(() => void load(), 60_000);
     return () => {

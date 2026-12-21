@@ -136,7 +136,7 @@ reservation runs as the signed-in caller (`_shared/studio/caller.ts`), because t
 |---|---|---|---|---|
 | `studio-strategy` | `{ agencyId, brandId, businessInfo (10-5000), competitors? (≤10) }` | clients | strategy/best | `ANTHROPIC_API_KEY` |
 | `studio-week` | `{ agencyId, brandId, weekStart: 'YYYY-MM-DD', regenerate?, language?: 'ar'\|'en', count?: 1-7 (default 5) }` | clients | strategy/fast per batch; returns existing posts free unless `regenerate` | `ANTHROPIC_API_KEY` |
-| `studio-generate` | `{ agencyId, kind: 'image'\|'carousel', quality, prompt (3-2000), brandId? }` | clients | image or carousel / chosen quality (carousel = 5 images) | `STUDIO_IMAGE_PROVIDER_FAST`, `STUDIO_IMAGE_PROVIDER_BEST` (`fake` default \| `higgsfield`), `HIGGSFIELD_API_KEY` |
+| `studio-generate` | `{ agencyId, kind: 'image'\|'carousel', quality, prompt (3-2000), brandId? }` | clients | image or carousel / chosen quality (carousel = 5 images) | `STUDIO_IMAGE_PROVIDER_FAST`, `STUDIO_IMAGE_PROVIDER_BEST` (`fake` default \| `higgsfield`), `HIGGSFIELD_KEY_ID`, `HIGGSFIELD_KEY_SECRET` |
 | `studio-brand-ai` | `{ agencyId, action: 'directions', category, description, vibe, language? }` or `{ agencyId, action: 'read-guideline', brandId, path }` | clients | strategy/fast | `ANTHROPIC_API_KEY` |
 | `studio-video` | `{ agencyId, brandId, brief (5-2000), durationSec (6-60), quality, language? }` | clients | video / chosen quality — **plans only** (storyboard, `needs_render: true`) | `ANTHROPIC_API_KEY` |
 | `studio-ugc` | `{ agencyId, brandId, productInfo (10-3000), dialect: msa\|levantine\|gulf\|english, durationSec (clamped 15-45), quality, characterId? }` | clients; character must have a live consent | ugc / chosen quality — script only, avatar render is fake | `ANTHROPIC_API_KEY`, `STUDIO_UGC_PROVIDER` (`fake` default; anything else throws) |
@@ -190,7 +190,7 @@ Notes:
 
 | Placeholder | Where | What it needs |
 |---|---|---|
-| Image generation (Higgsfield) | `_shared/studio/providers.ts` `HiggsfieldImageProvider` | A Higgsfield API key and their official API docs (endpoints, auth header, request/response, model ids). Add a 20 s fetch timeout. Then set `STUDIO_IMAGE_PROVIDER_FAST/BEST=higgsfield`. Until then images are text-free gradient SVGs. |
+| Image generation (Higgsfield) | `_shared/studio/providers.ts` `HiggsfieldImageProvider` | Built from docs.higgsfield.ai (image and video providers exist). Add `HIGGSFIELD_KEY_ID` + `HIGGSFIELD_KEY_SECRET`, then set `STUDIO_IMAGE_PROVIDER_FAST/BEST=higgsfield` (video: `STUDIO_VIDEO_PROVIDER=higgsfield`, not wired into `studio-video` yet). Still TODO: cost is recorded as 0 (no cost field in the docs), reference images are not sent, `request_id` is not stored on `studio_jobs`. Until keys exist images are text-free gradient SVGs. |
 | UGC avatar video | `_shared/studio/ugc.ts` `UnconfiguredAvatarProvider` | A provider bake-off (Arabic dialect quality, lip-sync, price, consent/likeness terms), then implement against its docs and set `STUDIO_UGC_PROVIDER`. |
 | Social connect + publishing | `studio-connect`, `_shared/studio/publish.ts` (`MetaPublisher`, `TikTokPublisher`) | Studio's **own** Meta app and TikTok app (separate from the ads apps), app review / audit for publishing scopes, then the OAuth flow and publishing calls from official docs. Store tokens with `sealToken` (needs `TOKEN_ENCRYPTION_KEY`). Also revoke tokens at the platform on disconnect. |
 | OAuth state signing | `studio-connect` (`start`/`callback` TODOs) | A signed, expiring `state` carrying agencyId + platform, verified on callback. Not written yet. |
@@ -266,7 +266,7 @@ npx supabase secrets set --project-ref <TEST_PROJECT_REF> \
   APP_ORIGINS=http://localhost:8080 \
   CRON_SECRET=...
 ```
-Optional, only when that piece is real: `HIGGSFIELD_API_KEY`, `STUDIO_IMAGE_PROVIDER_FAST`,
+Optional, only when that piece is real: `HIGGSFIELD_KEY_ID`, `HIGGSFIELD_KEY_SECRET`, `STUDIO_VIDEO_PROVIDER`, `STUDIO_IMAGE_PROVIDER_FAST`,
 `STUDIO_IMAGE_PROVIDER_BEST`, `STUDIO_UGC_PROVIDER`, `STUDIO_META_APP_ID`, `STUDIO_META_APP_SECRET`,
 `STUDIO_TIKTOK_CLIENT_KEY`, `STUDIO_TIKTOK_CLIENT_SECRET`, `STUDIO_WHATSAPP_SECRET`, `STUDIO_WHATSAPP_REAL`,
 `TOKEN_ENCRYPTION_KEY`. If `APP_ORIGINS` is empty, CORS is open to any origin — always set it outside local.

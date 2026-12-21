@@ -9,7 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Bot, Check, Hand, Loader2, PackageCheck, Send, Sparkles, Undo2, UserRound, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAgency } from "@/hooks/useAgency";
-import { db, invokeFn, Lead, maskHash, stageOf, useFormat } from "./shared";
+import { api } from "@/lib/api";
+import { invokeFn, Lead, maskHash, stageOf, useFormat } from "./shared";
 import { OrderStatusBadge, PlatformChip, StageBadge, type OrderStatus } from "./badges";
 
 type Message = {
@@ -32,7 +33,8 @@ type ConversionEvent = {
   created_at: string;
 };
 
-const EVENT_COLUMNS = "id, platform, event_name, stage, value, currency, status, sent_at, created_at";
+const fetchMessages = (clientId: string, convId: string) =>
+  api.get<{ messages: Message[] }>(`clients/${clientId}/conversations/${convId}/messages`).then((r) => r.messages);
 const isOrderStatus = (s: string | null | undefined): s is OrderStatus =>
   s === "confirmed" || s === "delivered" || s === "returned";
 
@@ -75,33 +77,22 @@ export function LeadDrawer({
     setCurrency(lead.order_currency ?? "USD");
     setLoading(true);
     (async () => {
-      const [conv, ev, orderRow, client] = await Promise.all([
-        db.from("conversations").select("id, agent_status").eq("lead_id", lead.id).maybeSingle(),
-        db
-          .from("conversion_events")
-          .select(EVENT_COLUMNS)
-          .eq("lead_id", lead.id)
-          .order("created_at", { ascending: false }),
-        db.from("leads").select("order_status").eq("id", lead.id).maybeSingle(),
-        db.from("clients").select("purchase_trigger").eq("id", lead.client_id).maybeSingle(),
-      ]);
-      setConversation((conv.data as Conversation) ?? null);
-      const status = orderRow.data?.order_status;
-      setOrder({
-        status: isOrderStatus(status) ? status : null,
-        deliveryMode: client.data?.purchase_trigger === "delivery",
-      });
-      setEvents((ev.data ?? []) as ConversionEvent[]);
-      if (conv.data) {
-        const { data } = await db
-          .from("messages")
-          .select("id, direction, author, text, created_at")
-          .eq("conversation_id", conv.data.id)
-          .order("created_at", { ascending: true })
-          .limit(500);
-        setMessages((data ?? []) as Message[]);
-      } else {
-        setMessages([]);
+      try {
+        const d = await api.get<{
+          lead: { order_status?: string | null };
+          conversation: Conversation | null;
+          events: ConversionEvent[];
+          purchase_trigger: string | null;
+        }>(`leads/${lead.id}`);
+        setConversation(d.conversation ?? null);
+        setOrder({
+          status: isOrderStatus(d.lead.order_status) ? d.lead.order_status : null,
+          deliveryMode: d.purchase_trigger === "delivery",
+        });
+        setEvents(d.events ?? []);
+        setMessages(d.conversation ? await fetchMessages(lead.client_id, d.conversation.id) : []);
+      } catch (e) {
+        console.error("lead load failed", e);
       }
       setLoading(false);
     })();
@@ -111,18 +102,13 @@ export function LeadDrawer({
   const convId = conversation?.id;
   useEffect(() => {
     if (!convId) return;
-    const refresh = async () => {
-      const { data } = await db
-        .from("messages")
-        .select("id, direction, author, text, created_at")
-        .eq("conversation_id", convId)
-        .order("created_at", { ascending: true })
-        .limit(500);
-      if (data) setMessages(data as Message[]);
-    };
+    const refresh = () =>
+      fetchMessages(lead?.client_id ?? "", convId)
+        .then(setMessages)
+        .catch(() => {});
     const timer = setInterval(refresh, 5000);
     return () => clearInterval(timer);
-  }, [convId]);
+  }, [convId, lead?.client_id]);
 
   const sendReply = async () => {
     if (!lead || !reply.trim()) return;
@@ -172,12 +158,8 @@ export function LeadDrawer({
       await invokeFn("lead-actions", { action, leadId: lead.id, value: value ? Number(value) : null, currency });
       toast.success(td(`order.done.${action}`));
       setOrder((o) => ({ ...o, status: action === "mark_delivered" ? "delivered" : "returned" }));
-      const { data } = await db
-        .from("conversion_events")
-        .select(EVENT_COLUMNS)
-        .eq("lead_id", lead.id)
-        .order("created_at", { ascending: false });
-      if (data) setEvents(data as ConversionEvent[]);
+      const d = await api.get<{ events: ConversionEvent[] }>(`leads/${lead.id}`);
+      setEvents(d.events ?? []);
       onChanged();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("common.error"));

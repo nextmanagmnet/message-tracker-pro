@@ -98,5 +98,18 @@
   },
   "addedToWeek": "أُضيفت إلى هذا الأسبوع كمسودة.",
   "addFailed": "تعذّرت الإضافة إلى أسبوعك. حاول مرة أخرى.",
-  "openWeek": "افتح أسبوعي"
+  "openWeek": "افتح أسبوعي",
+  "aspectLabel": "الشكل",
+  "aspects": {
+    "square": "مربع",
+    "tall": "طولي",
+    "story": "ستوري",
+    "wide": "عريض"
+  },
+  "countLabel": "كم صورة؟",
+  "historyTitle": "صورك الأخيرة",
+  "historyEmpty": "ستظهر صورك هنا.",
+  "partialFail": "تعذّر إنشاء {{failed}} من {{total}}. لم يتم خصم أي رصيد عنها.",
+  "openPicture": "افتح الصورة {{n}}",
+  "makingPictures": "جارٍ إنشاء صورك..."
 }

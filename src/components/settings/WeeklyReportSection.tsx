@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { supabase } from "@/integrations/supabase/client";
 import { useAgency } from "@/hooks/useAgency";
 import { invokeFn } from "@/components/leads/shared";
 
@@ -43,12 +42,8 @@ export function WeeklyReportSection() {
   useEffect(() => {
     if (!clientId) return;
     setPreview(null);
-    supabase
-      .from("weekly_report_settings")
-      .select("enabled, phone, language, weekday, hour, timezone, last_sent_at")
-      .eq("client_id", clientId)
-      .maybeSingle()
-      .then(({ data }) => {
+    invokeFn<{ settings: { enabled: boolean; phone: string | null; language: string; weekday: number; hour: number; timezone: string; last_sent_at: string | null } | null }>("weekly-report", { action: "get-settings", clientId })
+      .then(({ settings: data }) => {
         const next: Form = data
           ? {
               enabled: data.enabled,
@@ -62,7 +57,8 @@ export function WeeklyReportSection() {
         setForm(next);
         setSaved(JSON.stringify(next));
         setLastSent(data?.last_sent_at ?? null);
-      });
+      })
+      .catch(() => undefined);
   }, [clientId]);
 
   if (!clientId) return null;
@@ -80,18 +76,22 @@ export function WeeklyReportSection() {
     if (!validTz(form.timezone)) return toast.error(t("timezoneInvalid"));
     setSaving(true);
     const phone = form.phone.trim() ? cleanPhone(form.phone) : null;
-    const { error } = await supabase.from("weekly_report_settings").upsert({
-      client_id: clientId,
-      enabled: form.enabled,
-      phone,
-      language: form.language,
-      weekday: form.weekday,
-      hour: form.hour,
-      timezone: form.timezone,
-      updated_at: new Date().toISOString(),
-    });
+    try {
+      await invokeFn("weekly-report", {
+        action: "save-settings",
+        clientId,
+        enabled: form.enabled,
+        phone,
+        language: form.language,
+        weekday: form.weekday,
+        hour: form.hour,
+        timezone: form.timezone,
+      });
+    } catch {
+      setSaving(false);
+      return toast.error(t("error"));
+    }
     setSaving(false);
-    if (error) return toast.error(t("error"));
     const next = { ...form, phone: phone ?? "" };
     setForm(next);
     setSaved(JSON.stringify(next));

@@ -6,7 +6,7 @@ import { ProviderCostsPanel } from "@/components/admin/ProviderCostsPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { db } from "@/hooks/useModules";
+import { api } from "@/lib/api";
 import { buildCsv, computeRows, jobsSummary, totals, type UsageRow } from "@/modules/admin";
 import { formatPrice } from "@/modules/plans";
 
@@ -25,9 +25,7 @@ const Usage = () => {
     queryKey: ["admin-studio-usage", from, to],
     enabled: valid,
     queryFn: async () => {
-      const r = await db.rpc("admin_studio_usage", { p_from: from, p_to: to });
-      if (r.error) throw r.error;
-      return computeRows((r.data ?? []) as UsageRow[], from, to);
+      return computeRows(await api.get<UsageRow[]>("studio/admin/usage", { from, to }), from, to);
     },
   });
   const rows = data ?? [];

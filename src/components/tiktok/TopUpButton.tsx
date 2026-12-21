@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { useAgency } from "@/hooks/useAgency";
 import { ADS_MANAGER_URL, TOP_UP_HELP_URL, topUpRoute } from "@/lib/topUp";
 import { TopUpRequest } from "./TopUpRequest";
@@ -42,14 +42,12 @@ export function TopUpButton({
   useEffect(() => {
     if (!isAgencyStaff || !canManage || !agency?.id) return;
     let cancelled = false;
-    supabase
-      .from("bc_connections")
-      .select("id")
-      .eq("agency_id", agency.id)
-      .maybeSingle()
-      .then(({ data }) => {
+    api
+      .get("tiktok-bc/connection", { agencyId: agency.id })
+      .then((data) => {
         if (!cancelled) setHasBc(!!data);
-      });
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };

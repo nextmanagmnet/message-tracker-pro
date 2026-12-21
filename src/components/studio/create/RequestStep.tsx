@@ -6,14 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Chip } from "@/components/studio/StudioBits";
-import { supabase } from "@/integrations/supabase/client";
+import { uploadStudioFile } from "@/modules/studio/api";
 import {
-  MAX_PROMPT, MAX_REFS, canAfford, checkUpload, costFor, typeEnabled,
-  type CostRow, type CreateType, type Quality,
+  MAX_COUNT, MAX_PROMPT, MAX_REFS, canAfford, checkUpload, costFor, typeEnabled,
+  type Aspect, type CostRow, type CreateType, type Quality,
 } from "@/modules/studio/create";
 
 export type Ref = { path: string; preview: string };
 const TYPES: CreateType[] = ["image", "carousel", "video", "ugc"];
+const ASPECT_KEYS: [Aspect, string][] = [["1:1", "square"], ["4:5", "tall"], ["9:16", "story"], ["16:9", "wide"]];
 
 // Browser speech recognition is not in the TS DOM lib and is missing in some browsers.
 type Recognizer = {
@@ -30,6 +31,8 @@ type Props = {
   prompt: string; setPrompt: (v: string) => void;
   type: CreateType; setType: (v: CreateType) => void;
   quality: Quality; setQuality: (v: Quality) => void;
+  aspect: Aspect; setAspect: (v: Aspect) => void;
+  count: number; setCount: (v: number) => void;
   refs: Ref[]; setRefs: (fn: (r: Ref[]) => Ref[]) => void;
   costs: CostRow[] | undefined; balance: number | null;
   busy: boolean; error: string | null; onCreate: () => void;
@@ -71,55 +74,55 @@ export const RequestStep = (p: Props) => {
     for (const f of Array.from(files)) {
       const bad = checkUpload(f, count);
       if (bad) { toast.error(t(`uploadErr.${bad}`)); if (bad === "max") break; continue; }
-      const ext = f.type === "image/png" ? "png" : f.type === "image/webp" ? "webp" : "jpg";
-      const path = `${p.agencyId}/uploads/${Date.now()}-${count}.${ext}`;
-      const { error } = await supabase.storage.from("studio-brand").upload(path, f, { contentType: f.type });
-      if (error) { toast.error(t("uploadFailed")); continue; }
+      let path: string;
+      try { path = await uploadStudioFile(p.agencyId, f); } catch { toast.error(t("uploadFailed")); continue; }
       count++;
       p.setRefs((r) => [...r, { path, preview: URL.createObjectURL(f) }]);
     }
     setUploading(false);
   };
 
-  const cost = costFor(p.costs, p.type, p.quality);
+  const unit = costFor(p.costs, p.type, p.quality);
+  // Each picture is its own paid request, so the price is per picture times how many were asked for.
+  const cost = unit != null && p.type === "image" ? unit * p.count : unit;
   const ok = canAfford(p.balance, cost);
   const isUgc = p.type === "ugc";
   const motion = isUgc || p.type === "video";
   const canCreate = typeEnabled(p.type) && p.prompt.trim().length > 0 && !p.busy && ok;
 
   return (
-    <div className="max-w-2xl mx-auto space-y-8">
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold">{t(isUgc ? "productLabel" : "promptLabel")}</h2>
-        <Textarea value={p.prompt} maxLength={MAX_PROMPT} rows={4} className="text-lg"
-          placeholder={t(isUgc ? "productPlaceholder" : "promptPlaceholder")} onChange={(e) => p.setPrompt(e.target.value)} />
-        {SR && (
-          <Button type="button" variant="outline" size="lg" onClick={toggleMic} className="h-12 gap-2">
-            {listening ? <Square className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
-            {listening ? t("stopSpeak") : t("speak")}
-          </Button>
-        )}
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold">{t("typeLabel")}</h2>
-        <div className="flex flex-wrap gap-2">
-          {TYPES.map((k) => (
-            <button key={k} type="button" disabled={!typeEnabled(k)} aria-pressed={p.type === k} onClick={() => p.setType(k)}
-              className={`px-4 py-2.5 rounded-full border text-base flex items-center gap-2 disabled:opacity-60 ${
-                p.type === k ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:bg-muted border-border"}`}>
-              {t(`types.${k}`)}
-              {!typeEnabled(k) && <Badge variant="secondary">{t("comingSoon")}</Badge>}
-            </button>
+    <div className="space-y-4 rounded-2xl border bg-card p-4 shadow-sm">
+      {!motion && p.refs.length > 0 && (
+        <div className="flex flex-wrap gap-3">
+          {p.refs.map((r) => (
+            <div key={r.path} className="relative">
+              <img src={r.preview} alt="" className="h-16 w-16 rounded-xl object-cover border" />
+              <button type="button" aria-label={t("removePhoto")} onClick={() => p.setRefs((l) => l.filter((x) => x.path !== r.path))}
+                className="absolute -top-2 -end-2 rounded-full bg-background border p-0.5"><X className="w-3 h-3" /></button>
+            </div>
           ))}
         </div>
-      </section>
+      )}
+
+      <Textarea value={p.prompt} maxLength={MAX_PROMPT} rows={3} className="text-lg"
+        aria-label={t(isUgc ? "productLabel" : "promptLabel")}
+        placeholder={t(isUgc ? "productPlaceholder" : "promptPlaceholder")} onChange={(e) => p.setPrompt(e.target.value)} />
+
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("typeLabel")}>
+        {TYPES.map((k) => (
+          <button key={k} type="button" disabled={!typeEnabled(k)} aria-pressed={p.type === k} onClick={() => p.setType(k)}
+            className={`px-4 py-2 rounded-full border text-base flex items-center gap-2 disabled:opacity-60 ${
+              p.type === k ? "bg-primary text-primary-foreground border-primary" : "bg-background hover:bg-muted border-border"}`}>
+            {t(`types.${k}`)}
+            {!typeEnabled(k) && <Badge variant="secondary">{t("comingSoon")}</Badge>}
+          </button>
+        ))}
+      </div>
 
       {p.extra}
 
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold">{t("qualityLabel")}</h2>
-        <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("qualityLabel")}>
           {(["fast", "best"] as Quality[]).map((q) => {
             const c = costFor(p.costs, p.type, q);
             return (
@@ -129,34 +132,46 @@ export const RequestStep = (p: Props) => {
             );
           })}
         </div>
-        {p.balance != null && <p className="text-muted-foreground">{t("balance", { count: p.balance })}</p>}
-        {!ok && <p role="alert" className="text-destructive">{t("notEnough")}</p>}
-      </section>
 
-      {/* Video and person-video functions take no reference photos. */}
-      {!motion && <section className="space-y-3">
-        <h2 className="text-xl font-semibold">{t("refsLabel")}</h2>
-        <div className="flex flex-wrap gap-3">
-          {p.refs.map((r) => (
-            <div key={r.path} className="relative">
-              <img src={r.preview} alt="" className="h-20 w-20 rounded-xl object-cover border" />
-              <button type="button" aria-label={t("removePhoto")} onClick={() => p.setRefs((l) => l.filter((x) => x.path !== r.path))}
-                className="absolute -top-2 -end-2 rounded-full bg-background border p-0.5"><X className="w-3 h-3" /></button>
-            </div>
-          ))}
-          {p.refs.length < MAX_REFS && (
-            <label className="h-20 px-4 rounded-xl border border-dashed flex items-center gap-2 cursor-pointer hover:bg-muted">
-              {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <ImagePlus className="w-5 h-5" />}
-              <span>{t("addPhoto")}</span>
-              <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="sr-only" disabled={uploading}
-                onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
-            </label>
-          )}
-        </div>
-      </section>}
+        {p.type === "image" && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("aspectLabel")}>
+            {ASPECT_KEYS.map(([ratio, key]) => (
+              <Chip key={ratio} active={p.aspect === ratio} onClick={() => p.setAspect(ratio)}>{t(`aspects.${key}`)}</Chip>
+            ))}
+          </div>
+        )}
 
+        {p.type === "image" && (
+          <div className="flex items-center gap-2" role="group" aria-label={t("countLabel")}>
+            {Array.from({ length: MAX_COUNT }, (_, i) => i + 1).map((n) => (
+              <Chip key={n} active={p.count === n} onClick={() => p.setCount(n)}>{n}</Chip>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        {/* Video and person-video functions take no reference photos. */}
+        {!motion && p.refs.length < MAX_REFS && (
+          <label className="h-12 px-4 rounded-xl border border-dashed flex items-center gap-2 cursor-pointer hover:bg-muted" title={t("refsLabel")}>
+            {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <ImagePlus className="w-5 h-5" />}
+            <span>{t("addPhoto")}</span>
+            <input type="file" accept="image/png,image/jpeg,image/webp" multiple className="sr-only" disabled={uploading}
+              onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
+          </label>
+        )}
+        {SR && (
+          <Button type="button" variant="outline" onClick={toggleMic} className="h-12 gap-2">
+            {listening ? <Square className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+            {listening ? t("stopSpeak") : t("speak")}
+          </Button>
+        )}
+        {p.balance != null && <p className="text-sm text-muted-foreground ms-auto">{t("balance", { count: p.balance })}</p>}
+      </div>
+
+      {!ok && <p role="alert" className="text-destructive">{t("notEnough")}</p>}
       {p.error && <p role="alert" className="text-destructive text-base">{p.error}</p>}
-      <Button size="lg" className="w-full h-16 text-xl" disabled={!canCreate} onClick={p.onCreate}>
+      <Button size="lg" className="w-full h-14 text-lg" disabled={!canCreate} onClick={p.onCreate}>
         {p.busy ? <><Loader2 className="w-5 h-5 animate-spin me-2" />{t("creating")}</> : <>{t("create")}{cost != null && ` · ${t("credits", { count: cost })}`}</>}
       </Button>
     </div>

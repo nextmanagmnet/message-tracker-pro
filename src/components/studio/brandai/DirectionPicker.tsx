@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { invokeFn } from "@/components/leads/shared";
+import { runStudioJob } from "@/modules/studio/api";
 import { directionPatch, type Direction } from "@/modules/studio/brandai";
 import { applyToBrand, type BrandAiProps } from "./apply";
 
@@ -19,7 +19,7 @@ export const DirectionPicker = (p: BrandAiProps) => {
     setBusy("make");
     setUsed(null);
     try {
-      const res = await invokeFn<{ directions: Direction[] }>("studio-brand-ai", {
+      const res = await runStudioJob<{ directions: Direction[] }>("brand-ai", {
         agencyId: p.agencyId, action: "directions", category: p.state.category,
         description: p.state.description.trim(), vibe: p.state.vibe.trim(),
         language: i18n.language === "en" ? "en" : "ar",

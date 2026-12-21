@@ -10,7 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAgency } from "@/hooks/useAgency";
 import { useAuth } from "@/hooks/useAuth";
-import { db, useModules } from "@/hooks/useModules";
+import { useModules } from "@/hooks/useModules";
+import { api } from "@/lib/api";
 import { Chip } from "@/components/studio/StudioBits";
 import {
   BUDGET_MIN, DAYS_MAX, DAYS_MIN, audienceErrors, canLaunchDirectly, defaultAudience, normalizeAudience,
@@ -51,11 +52,7 @@ export function PromoteDialog({ postId, open, onOpenChange }: { postId: string; 
   const send = useMutation({
     mutationFn: async () => {
       if (!agency?.id || !user?.id) throw new Error("notReady");
-      const { error } = await db.from("studio_promotions").insert({
-        agency_id: agency.id, post_id: postId, platform, objective, audience,
-        daily_budget_usd: budget, days, status: "requested", requested_by: user.id,
-      });
-      if (error) throw error;
+      await api.post(`studio/${agency.id}/promotions`, { postId, platform, objective, audience, daily_budget_usd: budget, days });
     },
     onSuccess: () => setDone(true),
   });

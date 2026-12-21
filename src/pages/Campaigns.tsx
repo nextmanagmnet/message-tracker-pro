@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Copy, Info, Loader2, Plus, RefreshCw } from "lucide-react";
 import { useAgency } from "@/hooks/useAgency";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { goLink } from "@/lib/goLink";
 import { RecentLaunches } from "@/components/launch/RecentLaunches";
 import { ratio, useFunnel } from "@/components/campaigns/useFunnel";
@@ -193,22 +193,18 @@ function AttributionHelp({ clientId }: { clientId: string }) {
   const [pixel, setPixel] = useState("");
 
   useEffect(() => {
-    supabase
-      .from("whatsapp_numbers")
-      .select("id, phone_number")
-      .eq("client_id", clientId)
-      .eq("status", "connected")
-      .then(({ data }) => {
-        setNumbers(data ?? []);
-        setNumberId(data?.[0]?.id ?? "");
-      });
-    supabase
-      .from("tiktok_pixels")
-      .select("pixel_code")
-      .eq("client_id", clientId)
-      .limit(1)
-      .maybeSingle()
-      .then(({ data }) => setPixel(data?.pixel_code ?? ""));
+    api
+      .get<{ numbers: { id: string; phone_number: string; status: string }[] }>(`clients/${clientId}/whatsapp-numbers`)
+      .then(({ numbers: all }) => {
+        const data = all.filter((n) => n.status === "connected");
+        setNumbers(data);
+        setNumberId(data[0]?.id ?? "");
+      })
+      .catch(() => {});
+    api
+      .get<{ pixel: { pixel_code: string } | null }>(`ads/clients/${clientId}/accounts`)
+      .then((r) => setPixel(r.pixel?.pixel_code ?? ""))
+      .catch(() => {});
   }, [clientId]);
 
   const link = goLink(window.location.origin, numbers.find((n) => n.id === numberId)?.phone_number ?? "", text, pixel);

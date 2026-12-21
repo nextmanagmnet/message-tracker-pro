@@ -98,5 +98,18 @@
   },
   "addedToWeek": "Added to this week as a draft.",
   "addFailed": "Could not add it to your week. Try again.",
-  "openWeek": "Open my week"
+  "openWeek": "Open my week",
+  "aspectLabel": "Shape",
+  "aspects": {
+    "square": "Square",
+    "tall": "Tall",
+    "story": "Story",
+    "wide": "Wide"
+  },
+  "countLabel": "How many?",
+  "historyTitle": "Your recent pictures",
+  "historyEmpty": "Your pictures will show up here.",
+  "partialFail": "{{failed}} of {{total}} could not be made. You were not charged for those.",
+  "openPicture": "Open picture {{n}}",
+  "makingPictures": "Making your pictures..."
 }

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { db } from "@/hooks/useModules";
+import { api } from "@/lib/api";
 import { parseUnitCost } from "@/modules/admin";
 
 interface Cost {
@@ -28,9 +28,7 @@ export const ProviderCostsPanel = () => {
   const { data } = useQuery({
     queryKey: ["admin-provider-costs"],
     queryFn: async () => {
-      const r = await db.from("studio_provider_costs").select("kind,quality,provider,unit,unit_cost_usd").order("kind");
-      if (r.error) throw r.error;
-      return (r.data ?? []) as Cost[];
+      return api.get<Cost[]>("studio/admin/provider-costs");
     },
   });
 
@@ -41,26 +39,16 @@ export const ProviderCostsPanel = () => {
     const provider = f.provider.trim();
     const unit = f.unit.trim();
     if (!provider || !unit || cost === null) return toast.error(t("providerCosts.invalid"));
-    const { error } = await db
-      .from("studio_provider_costs")
-      .upsert(
-        { kind: f.kind, quality: f.quality, provider, unit, unit_cost_usd: cost, updated_at: new Date().toISOString() },
-        { onConflict: "kind,quality,provider" },
-      );
-    if (error) return toast.error(t("providerCosts.saveFailed"));
+    const failed = await api.put("studio/admin/provider-costs", { kind: f.kind, quality: f.quality, provider, unit, unit_cost_usd: cost }).then(() => false, () => true);
+    if (failed) return toast.error(t("providerCosts.saveFailed"));
     toast.success(t("providerCosts.saved"));
     setF({ ...f, provider: "", unit: "", cost: "" });
     await refresh();
   };
 
   const remove = async (c: Cost) => {
-    const { error } = await db
-      .from("studio_provider_costs")
-      .delete()
-      .eq("kind", c.kind)
-      .eq("quality", c.quality)
-      .eq("provider", c.provider);
-    if (error) return toast.error(t("providerCosts.saveFailed"));
+    const failed = await api.delete(`studio/admin/provider-costs?${new URLSearchParams({ kind: c.kind, quality: c.quality, provider: c.provider })}`).then(() => false, () => true);
+    if (failed) return toast.error(t("providerCosts.saveFailed"));
     await refresh();
   };
 

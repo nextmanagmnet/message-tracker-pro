@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { invokeFn, useFormat } from "@/components/leads/shared";
 import { useAgency } from "@/hooks/useAgency";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 type Payment = {
@@ -38,19 +38,13 @@ export function PaymentsRegister({ agencyId, refreshKey }: { agencyId: string; r
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [p, m, l] = await Promise.all([
-      supabase
-        .from("wallet_payments")
-        .select("id, client_name, amount, currency, status, recorded_by, created_at, note")
-        .eq("agency_id", agencyId)
-        .order("created_at", { ascending: false })
-        .limit(50),
-      supabase.rpc("get_agency_members", { _agency_id: agencyId }),
-      supabase.from("agency_limits").select("payment_approval_over").eq("agency_id", agencyId).maybeSingle(),
+    const [p, m] = await Promise.all([
+      api.get<{ payments: Payment[]; paymentApprovalOver: number }>("wallet/payments", { agencyId }).catch(() => null),
+      api.get<Member[]>(`agencies/${agencyId}/members`).catch(() => []),
     ]);
-    setRows((p.data ?? []) as Payment[]);
-    setMembers((m.data ?? []) as Member[]);
-    setThreshold(l.data ? Number(l.data.payment_approval_over) : 500);
+    setRows(p?.payments ?? []);
+    setMembers(m);
+    setThreshold(p ? Number(p.paymentApprovalOver) : 500);
   }, [agencyId]);
 
   useEffect(() => {

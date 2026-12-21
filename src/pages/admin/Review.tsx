@@ -5,8 +5,8 @@ import { toast } from "sonner";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { ReviewCard, type ReviewItem } from "@/components/admin/review/ReviewCard";
 import { useAuth } from "@/hooks/useAuth";
-import { db } from "@/hooks/useModules";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
+import { signStudioPath } from "@/modules/studio/api";
 import { Button } from "@/components/ui/button";
 import {
   estimateHours,
@@ -18,37 +18,25 @@ import {
   type ReviewFilter,
 } from "@/modules/review";
 
-const BUCKET = "studio-brand";
 const FILTERS: ReviewFilter[] = ["all", "premium", "sample"];
-const sign = async (path: string | null | undefined) =>
-  path ? ((await supabase.storage.from(BUCKET).createSignedUrl(path, 3600)).data?.signedUrl ?? null) : null;
+const sign = async (path: string | null | undefined) => (path ? signStudioPath(path) : null);
+
+type Post = { id: string; brand_id: string; title: string; caption: string; hashtags: string[]; headline: string; cta: string; asset_ids: string[] };
+type Queue = {
+  reviews: { id: string; agency_id: string; post_id: string; created_at: string }[]; posts: Post[]; agencies: { id: string; name: string }[];
+  settings: { agency_id: string; reviewed: boolean }[]; brands: { id: string; colors: unknown; logo_path: string | null }[]; assets: { id: string; storage_path: string }[];
+};
 
 async function loadQueue(): Promise<ReviewItem[]> {
-  const r = await db.from("studio_reviews").select("id,agency_id,post_id,created_at").eq("status", "pending");
-  if (r.error) throw r.error;
-  const rows = orderQueue((r.data ?? []) as { id: string; agency_id: string; post_id: string; created_at: string }[]);
+  const q = await api.get<Queue>("studio/admin/review-queue");
+  const rows = orderQueue(q.reviews);
   if (!rows.length) return [];
-  const agencyIds = [...new Set(rows.map((x) => x.agency_id))];
-  const [p, a, st] = await Promise.all([
-    db.from("studio_posts").select("id,brand_id,title,caption,hashtags,headline,cta,asset_ids").in("id", rows.map((x) => x.post_id)),
-    db.from("agencies").select("id,name").in("id", agencyIds),
-    db.from("studio_settings").select("agency_id,reviewed").in("agency_id", agencyIds),
-  ]);
   // ponytail: kind = the customer's current setting, not the reason at queue time; store a reason column if that ever matters.
-  const premium = new Set(((st.data ?? []) as { agency_id: string; reviewed: boolean }[]).filter((x) => x.reviewed).map((x) => x.agency_id));
-  type Post = { id: string; brand_id: string; title: string; caption: string; hashtags: string[]; headline: string; cta: string; asset_ids: string[] };
-  const posts = new Map<string, Post>(((p.data ?? []) as Post[]).map((x) => [x.id, x]));
-  const names = new Map<string, string>(((a.data ?? []) as { id: string; name: string }[]).map((x) => [x.id, x.name]));
-  const brandIds = [...new Set([...posts.values()].map((x) => x.brand_id))];
-  const assetIds = [...new Set([...posts.values()].flatMap((x) => x.asset_ids ?? []))];
-  const [b, s] = await Promise.all([
-    brandIds.length ? db.from("studio_brands").select("id,colors,logo_path").in("id", brandIds) : { data: [] },
-    assetIds.length ? db.from("studio_assets").select("id,storage_path").in("id", assetIds) : { data: [] },
-  ]);
-  const brands = new Map<string, { colors: unknown; logo_path: string | null }>(
-    ((b.data ?? []) as { id: string; colors: unknown; logo_path: string | null }[]).map((x) => [x.id, x]),
-  );
-  const assets = new Map<string, string>(((s.data ?? []) as { id: string; storage_path: string }[]).map((x) => [x.id, x.storage_path]));
+  const premium = new Set(q.settings.filter((x) => x.reviewed).map((x) => x.agency_id));
+  const posts = new Map<string, Post>(q.posts.map((x) => [x.id, x]));
+  const names = new Map<string, string>(q.agencies.map((x) => [x.id, x.name]));
+  const brands = new Map<string, { colors: unknown; logo_path: string | null }>(q.brands.map((x) => [x.id, x]));
+  const assets = new Map<string, string>(q.assets.map((x) => [x.id, x.storage_path]));
 
   return Promise.all(
     rows.flatMap((row) => {
@@ -101,9 +89,9 @@ const Review = () => {
 
   const decide = async (id: string, decision: "approved" | "changes_requested", note: string) => {
     setBusyId(id);
-    const { error } = await db.rpc("studio_review_decide", { p_review: id, p_decision: decision, p_note: note });
+    const failed = await api.post(`studio/admin/reviews/${id}/decide`, { decision, note }).then(() => false, () => true);
     setBusyId(null);
-    if (error) {
+    if (failed) {
       toast.error(t("saveFailed"));
       return;
     }

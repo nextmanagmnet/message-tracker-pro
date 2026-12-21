@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { signStudioPath } from "@/modules/studio/api";
 
 const TTL = 3600; // seconds
 const cache = new Map<string, { url: string; exp: number }>();
@@ -11,9 +11,9 @@ export function getAssetUrl(path: string, download?: string): Promise<string | n
   const hit = cache.get(key);
   if (hit && hit.exp > Date.now() + 60_000) return Promise.resolve(hit.url);
   const run = inflight.get(key) ?? (async () => {
-    const { data } = await supabase.storage.from("studio-brand").createSignedUrl(path, TTL, download ? { download } : undefined);
-    if (data?.signedUrl) cache.set(key, { url: data.signedUrl, exp: Date.now() + TTL * 1000 });
-    return data?.signedUrl ?? null;
+    const url = await signStudioPath(path, download);
+    if (url) cache.set(key, { url, exp: Date.now() + TTL * 1000 });
+    return url;
   })().finally(() => inflight.delete(key));
   inflight.set(key, run);
   return run;

@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { AlertTriangle, Check, Film, Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { invokeFn } from "@/components/leads/shared";
 import { cn } from "@/lib/utils";
 import { loadWorkspace, type AdMedia, type Options } from "./api";
@@ -69,15 +69,7 @@ export function MediaStep({
     if (file.size > MAX_MB * 1024 * 1024) return toast.error(t("media.tooBig", { mb: MAX_MB }));
     setBusy("upload");
     try {
-      const slot = await invokeFn<{ path: string; token: string }>("tiktok-ads", {
-        action: "upload-url",
-        clientId,
-        ext: file.name.split(".").pop(),
-      });
-      const { error } = await supabase.storage
-        .from("ad-media")
-        .uploadToSignedUrl(slot.path, slot.token, file, { contentType: file.type });
-      if (error) throw error;
+      const slot = await api.upload<{ path: string }>("ads/tiktok-ads/upload-file", file, "file", { clientId });
       await sendToTikTok("upload", { storagePath: slot.path, fileName: file.name });
     } catch {
       setBusy(null);

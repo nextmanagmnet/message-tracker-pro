@@ -1,4 +1,3 @@
-import type { Tables } from "@/integrations/supabase/types";
 import { invokeFn } from "@/components/leads/shared";
 
 // Shapes returned by the tiktok-ads edge function.
@@ -40,8 +39,31 @@ export type AdReview = {
   reasons: string[];
 };
 
-export type Launch = Tables<"ad_launches">;
-export type AdMedia = Tables<"ad_media">;
+export type Launch = {
+  id: string;
+  client_id: string;
+  created_by: string | null;
+  status: string;
+  params: Record<string, unknown>;
+  tiktok_campaign_id: string | null;
+  tiktok_adgroup_id: string | null;
+  tiktok_ad_ids: string[];
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+};
+export type AdMedia = {
+  id: string;
+  client_id: string;
+  kind: string;
+  storage_path: string | null;
+  file_name: string | null;
+  tiktok_video_id: string | null;
+  tiktok_image_id: string | null;
+  status: string;
+  error: string | null;
+  created_at: string;
+};
 
 // What the wizard shows from the client's own tables. Read through the server so an agency running ads for a
 // linked user never needs access to that user's data.

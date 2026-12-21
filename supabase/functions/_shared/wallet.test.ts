@@ -50,8 +50,8 @@ describe("mapWalletError", () => {
 
 describe("providers", () => {
   const pay = { provider: "manual", providerRef: "R-1", clientId: "c", amount: 20, currency: "USD" };
-  it("only the manual provider is registered", () => {
-    expect(Object.keys(WALLET_PROVIDERS)).toEqual(["manual"]);
+  it("registers bank transfer and Whish Pay", () => {
+    expect(Object.keys(WALLET_PROVIDERS)).toEqual(["manual", "whish"]);
   });
   it("builds a wallet_apply credit", () => {
     expect(creditArgs(pay, "USD").args).toMatchObject({

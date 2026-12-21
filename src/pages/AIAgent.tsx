@@ -12,7 +12,8 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, Bot, ChevronRight, Loader2, Package, Pencil, Send, Trash2 } from "lucide-react";
 import { useAgency } from "@/hooks/useAgency";
 import { cn } from "@/lib/utils";
-import { db, invokeFn } from "@/components/leads/shared";
+import { api } from "@/lib/api";
+import { invokeFn } from "@/components/leads/shared";
 import { ToneCard } from "@/components/ai-agent/ToneCard";
 
 type Settings = {
@@ -67,15 +68,14 @@ const AIAgent = () => {
   useEffect(() => {
     if (!selectedClient) return;
     setLoading(true);
-    db.from("products")
-      .select("id", { count: "exact", head: true })
-      .eq("client_id", selectedClient.id)
-      .then(({ count }) => setProductCount(count ?? 0));
-    db.from("ai_agent_settings")
-      .select("*")
-      .eq("client_id", selectedClient.id)
-      .maybeSingle()
-      .then(({ data }) => {
+    api
+      .get<{ products: unknown[] }>(`ads/clients/${selectedClient.id}/products`)
+      .then((r) => setProductCount(r.products.length))
+      .catch(() => {});
+    api
+      .get<{ settings: Settings | null }>(`clients/${selectedClient.id}/ai-settings`)
+      .catch(() => ({ settings: null }))
+      .then(({ settings: data }) => {
         const row = (data ?? {}) as Partial<Settings>;
         setEditing(!data);
         // Keep only editable fields so the upsert never echoes id/timestamps back.
@@ -92,11 +92,13 @@ const AIAgent = () => {
     if (!selectedClient) return;
     if (s.allowed_hours_start >= s.allowed_hours_end) return toast.error(t("ai.hoursInvalid"));
     setSaving(true);
-    const { error } = await db
-      .from("ai_agent_settings")
-      .upsert({ client_id: selectedClient.id, ...s }, { onConflict: "client_id" });
+    try {
+      await api.put(`clients/${selectedClient.id}/ai-settings`, s);
+    } catch {
+      setSaving(false);
+      return toast.error(t("ai.saveFailed"));
+    }
     setSaving(false);
-    if (error) return toast.error(t("ai.saveFailed"));
     toast.success(t("ai.saved"));
     setEditing(false);
   };
@@ -142,11 +144,11 @@ const AIAgent = () => {
                   onCheckedChange={async (v) => {
                     set("enabled", v);
                     if (editing || !selectedClient) return;
-                    const { error } = await db
-                      .from("ai_agent_settings")
-                      .update({ enabled: v })
-                      .eq("client_id", selectedClient.id);
-                    if (error) toast.error(t("ai.saveFailed"));
+                    try {
+                      await api.put(`clients/${selectedClient.id}/ai-settings`, { enabled: v });
+                    } catch {
+                      toast.error(t("ai.saveFailed"));
+                    }
                   }}
                   disabled={!canManage}
                   aria-label={t("ai.enable")}

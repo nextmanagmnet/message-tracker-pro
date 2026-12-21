@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { db, Lead, LEAD_COLUMNS, Platform, atLeast, stageOf } from "@/components/leads/shared";
+import { api } from "@/lib/api";
+import { fetchLeads, Lead, Platform, atLeast, stageOf } from "@/components/leads/shared";
 import type { DateRange } from "@/components/dashboard/DateRangePicker";
 
 export type CampaignRow = {
@@ -25,9 +26,7 @@ export type Totals = Omit<CampaignRow, "key" | "platform" | "campaignId" | "name
   returned: number; // returned orders, left out of clients and revenue
 };
 
-// The order status lives on leads but isn't in LEAD_COLUMNS.
 type FunnelLead = Lead & { order_status: string | null };
-const FUNNEL_COLUMNS = `${LEAD_COLUMNS}, order_status` as const;
 
 // A returned order isn't a sale: it stays out of order counts and revenue.
 const isOrder = (l: FunnelLead) => stageOf(l) === "client" && l.order_status !== "returned";
@@ -85,31 +84,17 @@ export function useFunnel(clientId: string | undefined, range: DateRange) {
         return;
       }
       if (!silent) setLoading(true);
-      const cols = "campaign_id, campaign_name, spend, clicks, impressions";
-      const [l, tt, mt, ev] = await Promise.all([
-        db
-          .from("leads")
-          .select(FUNNEL_COLUMNS)
-          .eq("client_id", clientId)
-          .gte("created_at", range.from.toISOString())
-          .lte("created_at", range.to.toISOString())
-          .order("created_at", { ascending: false })
-          .limit(5000),
-        db.from("tiktok_campaigns").select(cols).eq("client_id", clientId),
-        db.from("meta_campaigns").select(cols).eq("client_id", clientId),
-        db
-          .from("conversion_events")
-          .select("id, leads!inner(client_id)", { count: "exact", head: true })
-          .eq("leads.client_id", clientId)
-          .eq("status", "sent")
-          .gte("sent_at", range.from.toISOString())
-          .lte("sent_at", range.to.toISOString()),
+      const from = range.from.toISOString();
+      const to = range.to.toISOString();
+      const [l, camp, ev] = await Promise.allSettled([
+        fetchLeads(clientId, { from, to, limit: 5000 }),
+        api.get<{ tiktok: DbCampaign[]; meta: DbCampaign[] }>(`ads/clients/${clientId}/campaigns`),
+        api.get<{ count: number }>(`ads/clients/${clientId}/conversions-sent?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
       ]);
-      if (l.error) console.error("leads load failed", l.error);
-      setLeads((l.data ?? []) as FunnelLead[]);
-      // meta_campaigns may not exist until the Meta migration lands; treat as empty.
-      setCampaigns({ tiktok: (tt.data ?? []) as DbCampaign[], meta: (mt.data ?? []) as DbCampaign[] });
-      setConversionsSent(ev.count ?? 0);
+      if (l.status === "rejected") console.error("leads load failed", l.reason);
+      setLeads(l.status === "fulfilled" ? (l.value as FunnelLead[]) : []);
+      setCampaigns(camp.status === "fulfilled" ? camp.value : { tiktok: [], meta: [] });
+      setConversionsSent(ev.status === "fulfilled" ? ev.value.count : 0);
       setLoading(false);
     },
     [clientId, range],

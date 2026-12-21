@@ -2,6 +2,9 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CampaignsTab, OverviewTab } from "@/components/studio/results/Dashboard";
+import { useDashboardData } from "@/components/studio/results/useDashboard";
 import { Loading, NotReady, SetupLink } from "@/components/studio/StudioBits";
 import { useStudioBrand } from "@/components/studio/useStudioBrand";
 import { AddNumbersDialog } from "@/components/studio/results/AddNumbersDialog";
@@ -17,6 +20,8 @@ const Results = () => {
   const data = useResultsData(agencyId, brand?.id);
   const [adding, setAdding] = useState<ResultPost | null>(null);
   const [importing, setImporting] = useState(false);
+  const [days, setDays] = useState(30);
+  const dash = useDashboardData(agencyId, days);
 
   const posts = useMemo(() => (data.data?.posts ?? []).filter((p) => ["posted", "scheduled", "approved"].includes(p.status)), [data.data]);
   const metrics = data.data?.metrics ?? [];
@@ -51,7 +56,27 @@ const Results = () => {
 
   return (
     <DashboardLayout title={title}>
-      <div className="max-w-3xl mx-auto space-y-8 pb-16">
+      <Tabs defaultValue="overview" className="max-w-6xl mx-auto pb-16">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <TabsList>
+            <TabsTrigger value="overview">{t("dash.tabOverview")}</TabsTrigger>
+            <TabsTrigger value="campaigns">{t("dash.tabCampaigns")}</TabsTrigger>
+            <TabsTrigger value="posts">{t("dash.tabPosts")}</TabsTrigger>
+          </TabsList>
+          <select aria-label={t("dash.range")} className="h-10 rounded-md border border-input bg-background px-3 text-sm" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+            {[7, 30, 90].map((d) => <option key={d} value={d}>{t("dash.lastDays", { count: d })}</option>)}
+          </select>
+        </div>
+        {dash.isError ? (
+          <p className="rounded-xl border p-5 text-muted-foreground">{t("dash.loadFailed")}</p>
+        ) : (
+          <>
+            <TabsContent value="overview"><OverviewTab days={days} current={dash.data?.current ?? []} earlier={dash.data?.earlier ?? []} campaigns={dash.data?.campaigns ?? []} /></TabsContent>
+            <TabsContent value="campaigns"><CampaignsTab days={days} current={dash.data?.current ?? []} earlier={dash.data?.earlier ?? []} campaigns={dash.data?.campaigns ?? []} /></TabsContent>
+          </>
+        )}
+        <TabsContent value="posts">
+      <div className="max-w-3xl mx-auto space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-muted-foreground">{t("intro")}</p>
           <Button variant="outline" className="h-11" onClick={() => setImporting(true)} disabled={!posts.length}>{t("import.open")}</Button>
@@ -123,6 +148,8 @@ const Results = () => {
           </>
         )}
       </div>
+        </TabsContent>
+      </Tabs>
       <AddNumbersDialog agencyId={agencyId} post={adding ? { id: adding.id, title: postName(adding) } : null} onClose={() => setAdding(null)} />
       <ImportDialog agencyId={agencyId} open={importing} onClose={() => setImporting(false)} posts={posts.map((p) => ({ id: p.id, title: p.title, caption: p.caption ?? null, headline: p.headline }))} />
     </DashboardLayout>

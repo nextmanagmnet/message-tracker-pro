@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { invokeFn, useFormat } from "@/components/leads/shared";
 
@@ -64,14 +64,8 @@ export function RequestsPanel({
   const [resolve, setResolve] = useState<{ req: Req; outcome: "approved" | "failed" } | null>(null);
 
   const load = useCallback(async () => {
-    // client_name arrives with a later migration, so the row type is cast until types are regenerated.
-    const { data } = await supabase
-      .from("topup_requests")
-      .select("*")
-      .eq("funding_agency_id", agencyId)
-      .order("created_at", { ascending: false })
-      .limit(60);
-    setRows((data ?? []) as unknown as Req[]);
+    const data = await api.get<Req[]>("topup-requests", { agencyId, limit: 60 }).catch(() => []);
+    setRows(data);
     setLoaded(true);
   }, [agencyId]);
 

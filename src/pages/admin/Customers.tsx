@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { db } from "@/hooks/useModules";
+import { api } from "@/lib/api";
 import { MODULES, type ModuleId } from "@/modules/registry";
 
 interface Customer {
@@ -44,27 +44,19 @@ const Customers = () => {
   const { data, isLoading } = useQuery({
     queryKey: ["admin-customers"],
     queryFn: async () => {
-      const [a, m, p, e, s] = await Promise.all([
-        db.from("agencies").select("id,name,account_type,created_at").order("created_at", { ascending: false }),
-        db.from("agency_modules").select("agency_id,module_id,status,plan_id"),
-        db.from("module_plans").select("id,module_id,name,active").order("name"),
-        db.from("studio_credit_entries").select("agency_id,delta"),
-        db.from("studio_settings").select("agency_id,reviewed,review_sample_pct"),
+      const [a, cat, o] = await Promise.all([
+        api.get<Customer[]>("admin/agencies"),
+        api.get<{ plans: Plan[] }>("modules"),
+        api.get<{ balances: { agency_id: string; balance: number }[]; settings: ({ agency_id: string } & StudioSettings)[]; agency_modules: Row[] }>("studio/admin/overview"),
       ]);
-      if (a.error) throw a.error;
-      // ponytail: balances summed client-side from the ledger; move to an RPC if the ledger gets large.
       const balances: Record<string, number> = {};
-      for (const x of (e.data ?? []) as { agency_id: string; delta: number }[]) {
-        balances[x.agency_id] = (balances[x.agency_id] ?? 0) + x.delta;
-      }
+      for (const x of o.balances) balances[x.agency_id] = x.balance;
       return {
-        customers: (a.data ?? []) as Customer[],
-        rows: (m.data ?? []) as Row[],
-        plans: (p.data ?? []) as Plan[],
+        customers: [...a].reverse(),
+        rows: o.agency_modules,
+        plans: [...cat.plans].sort((x, y) => x.name.localeCompare(y.name)),
         balances,
-        settings: new Map(
-          ((s.data ?? []) as ({ agency_id: string } & StudioSettings)[]).map((x) => [x.agency_id, x]),
-        ),
+        settings: new Map(o.settings.map((x) => [x.agency_id, x])),
       };
     },
   });
@@ -77,10 +69,9 @@ const Customers = () => {
   };
 
   const toggle = async (agencyId: string, id: ModuleId, on: boolean) => {
-    const { error } = await db
-      .from("agency_modules")
-      .upsert({ agency_id: agencyId, module_id: id, status: on ? "active" : "off", updated_at: new Date().toISOString() });
-    if (error) {
+    const keep = rowOf(agencyId, id)?.plan_id ?? null;
+    const failed = await api.put(`admin/agencies/${agencyId}/modules/${id}`, { status: on ? "active" : "off", plan_id: keep }).then(() => false, () => true);
+    if (failed) {
       toast.error(t("modules.adminSaveFailed"));
       return;
     }
@@ -88,12 +79,9 @@ const Customers = () => {
   };
 
   const setPlan = async (agencyId: string, id: ModuleId, planId: string) => {
-    const { error } = await db
-      .from("agency_modules")
-      .update({ plan_id: planId || null, updated_at: new Date().toISOString() })
-      .eq("agency_id", agencyId)
-      .eq("module_id", id);
-    if (error) {
+    const status = rowOf(agencyId, id)?.status ?? "active";
+    const failed = await api.put(`admin/agencies/${agencyId}/modules/${id}`, { status, plan_id: planId || null }).then(() => false, () => true);
+    if (failed) {
       toast.error(t("modules.adminSaveFailed"));
       return;
     }

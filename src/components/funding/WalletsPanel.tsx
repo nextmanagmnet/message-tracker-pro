@@ -14,7 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { invokeFn, useFormat } from "@/components/leads/shared";
 import { feeFor, validateSettings, type SettingsForm } from "@/lib/wallet";
 
@@ -30,23 +30,24 @@ export function WalletSettingsCard({ agencyId }: { agencyId: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    supabase
-      .from("agency_wallet_settings")
-      .select("commission_percent, flat_fee, min_topup, payment_instructions")
-      .eq("agency_id", agencyId)
-      .maybeSingle()
-      .then(({ data }) => {
+    api
+      .get<{ commissionPercent: number; flatFee: number; minTopup: number; paymentInstructions: string | null } | null>(
+        "wallet/settings",
+        { agencyId },
+      )
+      .then((data) => {
         if (cancelled) return;
         if (data) {
           setForm({
-            commission: String(data.commission_percent),
-            flatFee: String(data.flat_fee),
-            minTopup: String(data.min_topup),
-            instructions: data.payment_instructions ?? "",
+            commission: String(data.commissionPercent),
+            flatFee: String(data.flatFee),
+            minTopup: String(data.minTopup),
+            instructions: data.paymentInstructions ?? "",
           });
         }
         setLoaded(true);
-      });
+      })
+      .catch(() => !cancelled && setLoaded(true));
     return () => {
       cancelled = true;
     };
@@ -58,14 +59,16 @@ export function WalletSettingsCard({ agencyId }: { agencyId: string }) {
   const save = async () => {
     if (error) return;
     setBusy(true);
-    const { error: err } = await supabase.from("agency_wallet_settings").upsert({
-      agency_id: agencyId,
-      commission_percent: Number(form.commission),
-      flat_fee: Number(form.flatFee),
-      min_topup: Number(form.minTopup),
-      payment_instructions: form.instructions.trim() === "" ? null : form.instructions,
-      updated_at: new Date().toISOString(),
-    });
+    const err = await api
+      .put("wallet/settings", {
+        agencyId,
+        commissionPercent: Number(form.commission),
+        flatFee: Number(form.flatFee),
+        minTopup: Number(form.minTopup),
+        paymentInstructions: form.instructions.trim() === "" ? null : form.instructions,
+      })
+      .then(() => null)
+      .catch((e: unknown) => e);
     setBusy(false);
     if (err) toast.error(t("agency.saveFailed"));
     else toast.success(t("agency.saved"));

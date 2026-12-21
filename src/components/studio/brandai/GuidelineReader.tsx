@@ -5,7 +5,7 @@ import { Loader2, ScanText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { invokeFn } from "@/components/leads/shared";
+import { runStudioJob } from "@/modules/studio/api";
 import { ColorPicker } from "@/components/studio/StudioBits";
 import { draftFromGuideline, guidelinePatch, type Guideline, type GuidelineDraft } from "@/modules/studio/brandai";
 import { applyToBrand, type BrandAiProps } from "./apply";
@@ -23,7 +23,7 @@ export const GuidelineReader = (p: BrandAiProps) => {
     if (!path || !p.brandId) return;
     setBusy("read");
     try {
-      const res = await invokeFn<{ guideline: Guideline }>("studio-brand-ai", {
+      const res = await runStudioJob<{ guideline: Guideline }>("brand-ai", {
         agencyId: p.agencyId, action: "read-guideline", brandId: p.brandId, path,
       });
       setDraft(draftFromGuideline(res.guideline));

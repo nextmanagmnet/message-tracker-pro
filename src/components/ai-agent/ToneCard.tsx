@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { db, invokeFn } from "@/components/leads/shared";
+import { api } from "@/lib/api";
+import { invokeFn } from "@/components/leads/shared";
 
 const MAX_CHARS = 1500;
 
@@ -20,14 +21,13 @@ export function ToneCard({ clientId, canManage }: { clientId: string; canManage:
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    db.from("ai_agent_settings")
-      .select("tone_profile, tone_sample_size, tone_updated_at")
-      .eq("client_id", clientId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (data) setTone(data);
-        setDraft(data?.tone_profile ?? "");
-      });
+    api
+      .get<{ settings: Tone | null }>(`clients/${clientId}/ai-settings`)
+      .then(({ settings }) => {
+        if (settings) setTone(settings);
+        setDraft(settings?.tone_profile ?? "");
+      })
+      .catch(() => {});
   }, [clientId]);
 
   const learn = async () => {
@@ -51,11 +51,13 @@ export function ToneCard({ clientId, canManage }: { clientId: string; canManage:
   const save = async () => {
     setSaving(true);
     const tone_profile = draft.trim() || null;
-    const { error } = await db
-      .from("ai_agent_settings")
-      .upsert({ client_id: clientId, tone_profile }, { onConflict: "client_id" });
+    try {
+      await api.put(`clients/${clientId}/ai-settings`, { tone_profile });
+    } catch {
+      setSaving(false);
+      return toast.error(t("saveFailed"));
+    }
     setSaving(false);
-    if (error) return toast.error(t("saveFailed"));
     setTone((p) => ({ ...p, tone_profile }));
     toast.success(t("saved"));
   };

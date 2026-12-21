@@ -3,7 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFormat } from "@/components/leads/shared";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { FundingContext } from "../Funding";
 
@@ -34,13 +34,10 @@ export default function History() {
   const [transfers, setTransfers] = useState<Transfer[] | null>(null);
 
   useEffect(() => {
-    supabase
-      .from("fund_transfers")
-      .select("id, advertiser_id, advertiser_name, bc_id, bc_name, amount, status, response, created_at")
-      .eq("agency_id", agencyId)
-      .order("created_at", { ascending: false })
-      .limit(100)
-      .then(({ data }) => setTransfers((data ?? []) as unknown as Transfer[]));
+    api
+      .get<Transfer[]>("tiktok-bc/transfers", { agencyId })
+      .then(setTransfers)
+      .catch(() => setTransfers([]));
   }, [agencyId]);
 
   if (!transfers) return <Skeleton className="h-40 w-full" />;

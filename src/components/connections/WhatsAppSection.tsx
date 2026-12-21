@@ -4,10 +4,10 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { MessageCircle, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { WhatsAppNumberCard } from "@/components/dashboard/WhatsAppNumberCard";
 import { WhatsAppConnectDialog } from "@/components/whatsapp/WhatsAppConnectDialog";
-import { invokeFn } from "@/components/leads/shared";
+import { fetchLeads, invokeFn } from "@/components/leads/shared";
 import { ConnectionCard } from "./ConnectionCard";
 import { SalesMessage } from "./SalesMessage";
 
@@ -35,22 +35,13 @@ export function WhatsAppSection({
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const load = useCallback(async () => {
-    const [n, l] = await Promise.all([
-      supabase
-        .from("whatsapp_numbers")
-        .select("id, phone_number, status")
-        .eq("client_id", clientId)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("leads")
-        .select("whatsapp_number_id, status, stage, first_message, created_at")
-        .eq("client_id", clientId)
-        .order("created_at", { ascending: false })
-        .limit(500),
+    const [n, l] = await Promise.allSettled([
+      api.get<{ numbers: Num[] }>(`clients/${clientId}/whatsapp-numbers`),
+      fetchLeads(clientId, { limit: 500 }),
     ]);
-    if (n.error) toast.error(t("whatsapp.loadFailed"));
-    setNumbers(n.data ?? []);
-    setLeads((l.data ?? []) as LeadLite[]);
+    if (n.status === "rejected") toast.error(t("whatsapp.loadFailed"));
+    setNumbers(n.status === "fulfilled" ? [...n.value.numbers].reverse() : []);
+    setLeads(l.status === "fulfilled" ? l.value : []);
   }, [clientId, t]);
 
   useEffect(() => {

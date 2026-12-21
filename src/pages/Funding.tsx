@@ -8,7 +8,7 @@ import { BcBalanceCard } from "@/components/funding/BcBalanceCard";
 import { BcPicker } from "@/components/funding/BcPicker";
 import { Button } from "@/components/ui/button";
 import { useAgency } from "@/hooks/useAgency";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { invokeFn, useFormat } from "@/components/leads/shared";
 import { BC_KEY, beginOAuth } from "@/components/connections/oauth";
@@ -40,11 +40,9 @@ const Funding = () => {
 
   const loadConn = useCallback(async () => {
     if (!agencyId) return;
-    const { data } = await supabase
-      .from("bc_connections")
-      .select("max_transfer, selected_bc_ids")
-      .eq("agency_id", agencyId)
-      .maybeSingle();
+    const data = await api
+      .get<{ max_transfer: string; selected_bc_ids: string[] | null } | null>("tiktok-bc/connection", { agencyId })
+      .catch(() => null);
     setLimit(data ? Number(data.max_transfer) : null);
     setNeedsChoice(data?.selected_bc_ids?.length === 0);
   }, [agencyId]);
@@ -56,12 +54,10 @@ const Funding = () => {
   // The Requests tab shows how many are waiting; it refreshes as you move between the tabs.
   useEffect(() => {
     if (!agencyId || !canManage) return;
-    supabase
-      .from("topup_requests")
-      .select("id", { count: "exact", head: true })
-      .eq("funding_agency_id", agencyId)
-      .eq("status", "pending")
-      .then(({ count }) => setPending(count ?? 0));
+    api
+      .get<unknown[]>("topup-requests", { agencyId, status: "pending", limit: 200 })
+      .then((rows) => setPending(rows.length))
+      .catch(() => undefined);
   }, [agencyId, canManage, location.pathname]);
 
   const connect = async () => {

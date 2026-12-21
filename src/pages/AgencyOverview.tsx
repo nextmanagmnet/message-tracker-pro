@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { LinkedUsersTable } from "@/components/clients/LinkedUsersSection";
 import { BcBalanceCard } from "@/components/funding/BcBalanceCard";
 import { useAgency } from "@/hooks/useAgency";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
+import { fetchLeads } from "@/components/leads/shared";
 import { computeStats, downloadCsv, LeadLite } from "@/lib/metrics";
 import { Building2, MessageCircle, DollarSign, AlertTriangle, Download, Loader2, ArrowUpDown } from "lucide-react";
 
@@ -37,23 +38,21 @@ const AgencyOverview = () => {
     }
     const ids = clients.map((c) => c.id);
     setLoading(true);
+    const from = range.from.toISOString();
+    const to = range.to.toISOString();
     Promise.all([
-      supabase
-        .from("leads")
-        .select("status, client_id")
-        .in("client_id", ids)
-        .gte("created_at", range.from.toISOString())
-        .lte("created_at", range.to.toISOString())
-        .limit(10000),
-      supabase.from("tiktok_campaigns").select("client_id, spend").in("client_id", ids),
+      Promise.all(ids.map((id) => fetchLeads(id, { from, to, limit: 5000 }).catch(() => []))),
+      Promise.all(
+        ids.map((id) =>
+          api
+            .get<{ tiktok: { spend: number | null }[] }>(`ads/clients/${id}/campaigns`)
+            .then((r) => [id, r.tiktok.reduce((n, c) => n + (Number(c.spend) || 0), 0)] as const)
+            .catch(() => [id, 0] as const),
+        ),
+      ),
     ]).then(([l, c]) => {
-      setLeads((l.data ?? []) as LeadLite[]);
-      const m = new Map<string, number>();
-      for (const row of c.data ?? []) {
-        if (!row.client_id) continue;
-        m.set(row.client_id, (m.get(row.client_id) ?? 0) + (Number(row.spend) || 0));
-      }
-      setSpendByClient(m);
+      setLeads(l.flat() as LeadLite[]);
+      setSpendByClient(new Map(c));
       setLoading(false);
     });
   }, [clients, range]);

@@ -5,7 +5,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAgency } from "@/hooks/useAgency";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { Building2, Users, Shield, Plug, Activity, Loader2, ExternalLink, Palette, Wallet } from "lucide-react";
 import { setLanguage, type Language } from "@/i18n";
@@ -89,6 +89,7 @@ const Settings = () => {
 
   const [jobs, setJobs] = useState<Job[]>([]);
 
+  const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
 
@@ -100,20 +101,18 @@ const Settings = () => {
   const agencyId = agency?.id;
   useEffect(() => {
     if (!agencyId) return;
-    supabase
-      .from("integration_jobs")
-      .select("id, job_name, status, error_message, started_at")
-      .order("started_at", { ascending: false })
-      .limit(8)
-      .then(({ data }) => setJobs((data as Job[]) ?? []));
+    api
+      .get<{ jobs: Job[] }>(`ads/agencies/${agencyId}/jobs`)
+      .then((d) => setJobs(d.jobs))
+      .catch(() => undefined);
   }, [agencyId]);
 
   const saveCompany = async () => {
     if (!agency || !companyName.trim()) return;
     setSavingCompany(true);
-    const { error } = await supabase.from("agencies").update({ name: companyName.trim() }).eq("id", agency.id);
+    const failed = await api.patch(`agencies/${agency.id}`, { name: companyName.trim() }).then(() => false, () => true);
     setSavingCompany(false);
-    if (error) {
+    if (failed) {
       toast.error(t("settings.companyFailed"));
     } else {
       toast.success(t("settings.companySaved"));
@@ -123,9 +122,13 @@ const Settings = () => {
   const changePassword = async () => {
     if (newPassword.length < 8) return toast.error(t("settings.passwordShort"));
     setSavingPassword(true);
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    const error = await api.post("auth/password", { password: newPassword, current_password: currentPassword }).then(
+      () => null,
+      (e: Error) => e,
+    );
     setSavingPassword(false);
     if (error) return toast.error(error.message);
+    setCurrentPassword("");
     setNewPassword("");
     toast.success(t("settings.passwordUpdated"));
   };
@@ -268,6 +271,13 @@ const Settings = () => {
         <div className="glass-card p-6">
           <SectionHeader icon={Shield} title={t("settings.securityTitle")} subtitle={t("settings.securitySubtitle")} />
           <div className="flex flex-col sm:flex-row gap-3">
+            <Input
+              type="password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder={t("settings.currentPassword")}
+              autoComplete="current-password"
+            />
             <Input
               type="password"
               value={newPassword}

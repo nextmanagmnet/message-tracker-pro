@@ -55,6 +55,10 @@ import enStudioUgc from "./locales/en/studioUgc.json";
 import arStudioUgc from "./locales/ar/studioUgc.json";
 import enStudioPromote from "./locales/en/studioPromote.json";
 import arStudioPromote from "./locales/ar/studioPromote.json";
+import enLegal from "./locales/en/legal.json";
+import arLegal from "./locales/ar/legal.json";
+import enStudioCampaigns from "./locales/en/studioCampaigns.json";
+import arStudioCampaigns from "./locales/ar/studioCampaigns.json";
 import enStudioBrandAi from "./locales/en/studioBrandAi.json";
 import arStudioBrandAi from "./locales/ar/studioBrandAi.json";
 import enAdminReview from "./locales/en/adminReview.json";
@@ -101,6 +105,8 @@ i18n.use(initReactI18next).init({
       studioVideo: enStudioVideo,
       studioUgc: enStudioUgc,
       studioPromote: enStudioPromote,
+      studioCampaigns: enStudioCampaigns,
+      legal: enLegal,
       studioBrandAi: enStudioBrandAi,
       adminReview: enAdminReview,
       adminUsage: enAdminUsage,
@@ -133,6 +139,8 @@ i18n.use(initReactI18next).init({
       studioVideo: arStudioVideo,
       studioUgc: arStudioUgc,
       studioPromote: arStudioPromote,
+      studioCampaigns: arStudioCampaigns,
+      legal: arLegal,
       studioBrandAi: arStudioBrandAi,
       adminReview: arAdminReview,
       adminUsage: arAdminUsage,
@@ -168,6 +176,8 @@ i18n.use(initReactI18next).init({
     "studioVideo",
     "studioUgc",
     "studioPromote",
+    "studioCampaigns",
+    "legal",
     "studioBrandAi",
     "adminReview",
     "adminUsage",

@@ -82,3 +82,18 @@ describe("inlineImage", () => {
     expect(await inlineImage(undefined, ok("image/png"))).toBeUndefined();
   });
 });
+
+import { clampCount, summarizeBatch } from "./create";
+
+describe("clampCount and summarizeBatch", () => {
+  it("keeps the picture count between 1 and 4", () => {
+    expect([clampCount(0), clampCount(2.4), clampCount(9), clampCount(NaN)]).toEqual([1, 2, 4, 1]);
+  });
+  it("separates successes from failures", async () => {
+    const r = await Promise.allSettled([Promise.resolve(1), Promise.reject(new Error("STUDIO_NO_CREDITS")), Promise.resolve(3)]);
+    const s = summarizeBatch(r);
+    expect(s.ok).toEqual([1, 3]);
+    expect(s.failed).toBe(1);
+    expect(parseCreateError(s.firstError)).toBe("no_credits");
+  });
+});

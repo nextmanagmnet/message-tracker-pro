@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
+import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { Loader2, Check, Phone, AlertCircle, Smartphone } from "lucide-react";
 
@@ -30,12 +30,13 @@ export function WhatsAppConnectDialog({ open, onOpenChange, clientId, onSuccess 
   };
 
   const call = async (action: string) => {
-    const res = await supabase.functions.invoke("whatsapp-connect", {
-      body: { action, clientId, instance: instance.current },
+    const data = await api.post<{ instance?: string; [k: string]: unknown }>("whatsapp-connect", {
+      action,
+      clientId,
+      instance: instance.current,
     });
-    if (res.error) throw new Error(res.error.message);
-    if (res.data?.instance) instance.current = res.data.instance;
-    return res.data;
+    if (data?.instance) instance.current = data.instance;
+    return data;
   };
 
   const checkStatus = async () => {

@@ -43,7 +43,7 @@ export const PostCard = ({ post, brand, children }: { post: StudioPost; brand: S
   const { t } = useTranslation("studioWeek");
   const { setStatus, update, regenPicture } = usePostActions();
   const logo = useSignedPath(brand.logo_path);
-  const image = usePostImage(post.asset_ids?.[0]);
+  const image = usePostImage(post.agency_id, post.asset_ids?.[0]);
   const spec = useMemo(() => buildSpec(post, brand, logo.data, image.data), [post, brand, logo.data, image.data]);
 
   const [editing, setEditing] = useState(false);
@@ -58,14 +58,14 @@ export const PostCard = ({ post, brand, children }: { post: StudioPost; brand: S
   const busy = setStatus.isPending || update.isPending || regenPicture.isPending;
 
   const move = (status: PostStatus) =>
-    setStatus.mutate({ id: post.id, status }, { onError: () => toast.error(t("actionFailed")) });
+    setStatus.mutate({ agencyId: post.agency_id, id: post.id, status }, { onError: () => toast.error(t("actionFailed")) });
   const open = () => {
     setHeadline(post.headline ?? ""); setCaption(post.caption ?? ""); setCta(post.cta ?? "");
     setTags((post.hashtags ?? []).join(" ")); setEditing(true);
   };
   const save = () =>
     update.mutate(
-      { id: post.id, patch: { headline: headline.trim(), caption: caption.trim(), cta: cta.trim(), hashtags: parseHashtags(tags) } },
+      { agencyId: post.agency_id, id: post.id, patch: { headline: headline.trim(), caption: caption.trim(), cta: cta.trim(), hashtags: parseHashtags(tags) } },
       { onSuccess: () => { toast.success(t("saved")); setEditing(false); }, onError: () => toast.error(t("saveFailed")) },
     );
 
@@ -81,7 +81,7 @@ export const PostCard = ({ post, brand, children }: { post: StudioPost; brand: S
     let copied = false;
     try { await navigator.clipboard.writeText(captionForPaste(post)); copied = true; } catch { /* shown below */ }
     try {
-      const had = await downloadPostImage(post.asset_ids?.[0]);
+      const had = await downloadPostImage(post.agency_id, post.asset_ids?.[0]);
       if (!had) toast.info(t("noPicture"));
       toast[copied ? "success" : "error"](t(copied ? "copied" : "copyFailed"));
     } catch { toast.error(t("downloadFailed")); } finally { setSaving(false); }

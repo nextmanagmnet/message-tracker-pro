@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { db } from "@/hooks/useModules";
+import { balance as fetchBalance, list } from "@/modules/studio/api";
 import { isLowCredit, type CreditCost } from "@/modules/studio/plan";
 import { progress, weekStartOf, type PostStatus } from "@/modules/studio/week";
 
@@ -13,20 +13,20 @@ export function useHomeData(agencyId: string | undefined) {
     enabled: !!agencyId,
     queryFn: async () => {
       const id = agencyId!;
-      const [week, approved, accounts, bal, costs] = await Promise.all([
-        db.from("studio_posts").select("status").eq("agency_id", id).eq("week_start", weekStartOf(new Date())),
-        db.from("studio_posts").select("id", { count: "exact", head: true }).eq("agency_id", id).in("status", DONE),
-        db.from("studio_social_accounts").select("id", { count: "exact", head: true }).eq("agency_id", id).eq("status", "connected"),
-        db.rpc("studio_credit_balance", { p_agency: id }),
-        db.from("studio_credit_costs").select("kind,quality,credits"),
+      const [week, posts, accounts, bal] = await Promise.allSettled([
+        list<{ status: PostStatus }>(id, "posts", { from: weekStartOf(new Date()), to: weekStartOf(new Date()) }),
+        list<{ status: PostStatus }>(id, "posts", { limit: 500 }),
+        list<unknown>(id, "social-accounts", { status: "connected" }),
+        fetchBalance(id),
       ]);
-      const balance = bal.error || typeof bal.data !== "number" ? null : (bal.data as number);
+      const ok = <T,>(r: PromiseSettledResult<T>) => (r.status === "fulfilled" ? r.value : null);
+      const balance = ok(bal)?.balance ?? null;
       return {
-        week: week.error ? null : progress((week.data ?? []) as { status: PostStatus }[]),
-        anyApproved: !approved.error && (approved.count ?? 0) > 0,
-        connectedAccounts: accounts.error ? 0 : accounts.count ?? 0,
+        week: ok(week) ? progress(ok(week)!) : null,
+        anyApproved: (ok(posts) ?? []).some((p) => DONE.includes(p.status)),
+        connectedAccounts: ok(accounts)?.length ?? 0,
         balance,
-        lowCredit: isLowCredit(balance, (costs.data ?? []) as CreditCost[]),
+        lowCredit: isLowCredit(balance, (ok(bal)?.costs ?? []) as CreditCost[]),
       };
     },
   });

@@ -1,6 +1,5 @@
-import { useState, useEffect, useCallback, createContext, useContext, ReactNode } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import type { Database } from "@/integrations/supabase/types";
+import { useState, useEffect, useCallback, useRef, createContext, useContext, ReactNode } from "react";
+import { api, LimitError } from "@/lib/api";
 import { useAuth } from "./useAuth";
 
 export type AccountType = "individual" | "agency";
@@ -8,11 +7,6 @@ export type AccountType = "individual" | "agency";
 /** What an admin can be limited to. Owners always have all of them. Mirrors has_agency_permission in the database. */
 export const PERMISSIONS = ["clients", "funding", "ad_accounts", "campaigns"] as const;
 export type Permission = (typeof PERMISSIONS)[number];
-
-/** True when a Postgres error came from the plan-limits trigger (raises with a WOB_LIMIT prefix). */
-function isPlanLimitError(message: string | null | undefined): boolean {
-  return !!message && message.includes("WOB_LIMIT");
-}
 
 export type CreateClientResult = { client: Client | null; limitReached: boolean };
 
@@ -33,7 +27,23 @@ interface AgencyMember {
 }
 
 /** A user who linked their ad account to this agency. The agency sees campaign numbers only. */
-export type LinkedAccount = Database["public"]["Functions"]["agency_client_metrics"]["Returns"][number];
+export interface LinkedAccount {
+  advertiser_id: string;
+  advertiser_name: string;
+  chats: number;
+  clicks: number;
+  client_id: string;
+  currency: string;
+  impressions: number;
+  last_synced: string;
+  link_id: string;
+  linked_at: string;
+  orders: number;
+  qualified: number;
+  real_chats: number;
+  revenue: number;
+  spend: number;
+}
 
 export interface Client {
   id: string;
@@ -73,25 +83,20 @@ interface AgencyContextType {
 const AgencyContext = createContext<AgencyContextType | undefined>(undefined);
 
 async function loadClients(agencyId: string): Promise<Client[] | null> {
-  const { data, error } = await supabase
-    .from("clients")
-    .select("*")
-    .eq("agency_id", agencyId)
-    .order("created_at", { ascending: false });
-  if (error) {
+  try {
+    return await api.get<Client[]>(`agencies/${agencyId}/clients`);
+  } catch (error) {
     console.error("Error fetching clients:", error);
     return null;
   }
-  return data || [];
 }
 
 export function AgencyProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, me, loading: authLoading, reload } = useAuth();
   const [agency, setAgency] = useState<Agency | null>(null);
   const [membership, setMembership] = useState<AgencyMember | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
-  const [loading, setLoading] = useState(true);
   const [linkedAccounts, setLinkedAccounts] = useState<LinkedAccount[]>([]);
   const [linkedLoading, setLinkedLoading] = useState(false);
 
@@ -112,12 +117,12 @@ export function AgencyProvider({ children }: { children: ReactNode }) {
 
   const refreshLinked = useCallback(async () => {
     if (!agencyId || !hasLinks) return;
-    const { data, error } = await supabase.rpc("agency_client_metrics", { p_agency: agencyId });
-    if (error) {
+    try {
+      const data = await api.get<LinkedAccount[]>(`agencies/${agencyId}/linked-accounts`);
+      setLinkedAccounts([...data].sort((a, b) => Number(b.spend) - Number(a.spend)));
+    } catch (error) {
       console.error("Error fetching linked accounts:", error);
-      return;
     }
-    setLinkedAccounts([...(data ?? [])].sort((a, b) => Number(b.spend) - Number(a.spend)));
   }, [agencyId, hasLinks]);
 
   // Load once per agency; screens call refreshLinked again when they open so a freshly accepted invite shows up.
@@ -130,98 +135,32 @@ export function AgencyProvider({ children }: { children: ReactNode }) {
     void refreshLinked().finally(() => setLinkedLoading(false));
   }, [hasLinks, refreshLinked]);
 
-  // Refetch whenever the signed-in user changes. `cancelled` makes a response that arrives after
-  // the user changed (or the provider unmounted) a no-op, so one user's data never lands under another.
+  // The agency, membership and clients come with /me. A login whose invite is still pending claims it once.
+  const [claiming, setClaiming] = useState(false);
+  const claimed = useRef<string | null>(null);
   useEffect(() => {
-    if (!userId) {
-      setAgency(null);
-      setMembership(null);
-      setClients([]);
-      setSelectedClient(null);
-      setLoading(false);
-      return;
-    }
+    if (!me || me.membership || claimed.current === me.user.id) return;
+    claimed.current = me.user.id;
+    setClaiming(true);
+    api
+      .post<{ accepted: string | null }>("invites/accept")
+      .then((r) => r.accepted && reload())
+      .catch((e) => console.error("Error accepting invite:", e))
+      .finally(() => setClaiming(false));
+  }, [me, reload]);
 
-    let cancelled = false;
-
-    const load = async () => {
-      try {
-        setLoading(true);
-
-        // A user could in principle belong to more than one agency (no unique constraint on
-        // user_id alone) and there's no switcher yet, so pick one deterministically.
-        const fetchMembership = () =>
-          supabase
-            .from("agency_members")
-            .select("*")
-            .eq("user_id", userId)
-            .order("created_at", { ascending: true })
-            .limit(1)
-            .maybeSingle();
-
-        let { data: membershipData, error: membershipError } = await fetchMembership();
-        if (cancelled) return;
-
-        if (membershipError) {
-          console.error("Error fetching membership:", membershipError);
-          return;
-        }
-
-        if (!membershipData) {
-          // A client the agency invited has no membership until their invite is accepted.
-          const { data: acceptedClient } = await supabase.rpc("accept_client_invite");
-          if (cancelled) return;
-          const { data: acceptedTeam } = acceptedClient ? { data: null } : await supabase.rpc("accept_team_invite");
-          if (cancelled) return;
-          if (acceptedClient || acceptedTeam) {
-            ({ data: membershipData, error: membershipError } = await fetchMembership());
-            if (cancelled) return;
-            if (membershipError) {
-              console.error("Error fetching membership:", membershipError);
-              return;
-            }
-          }
-          if (!membershipData) {
-            console.log("No agency membership found");
-            return;
-          }
-        }
-
-        setMembership(membershipData as AgencyMember);
-
-        const { data: agencyData, error: agencyError } = await supabase
-          .from("agencies")
-          .select("*")
-          .eq("id", membershipData.agency_id)
-          .single();
-        if (cancelled) return;
-
-        if (agencyError) {
-          console.error("Error fetching agency:", agencyError);
-          return;
-        }
-
-        setAgency(agencyData);
-
-        const loaded = await loadClients(membershipData.agency_id);
-        if (cancelled || !loaded) return;
-        setClients(loaded);
-        setSelectedClient((prev) => prev ?? loaded[0] ?? null);
-      } catch (error) {
-        console.error("Error fetching agency data:", error);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
+  useEffect(() => {
+    setAgency(me?.agency ?? null);
+    setMembership(me?.membership ?? null);
+    setClients(me?.clients ?? []);
+    setSelectedClient((prev) => me?.clients.find((c) => c.id === prev?.id) ?? me?.clients[0] ?? null);
+  }, [me]);
+  const loading = authLoading || claiming;
 
   const refreshClients = async () => {
     if (!agency) return;
+    // Client logins only ever see their own client (that is what /me carries); staff list the agency's.
+    if (isClientUser) return reload();
     const loaded = await loadClients(agency.id);
     if (!loaded) return;
     setClients(loaded);
@@ -232,34 +171,25 @@ export function AgencyProvider({ children }: { children: ReactNode }) {
   const createClient = async (name: string): Promise<CreateClientResult> => {
     if (!agency || !can("clients")) return { client: null, limitReached: false };
 
-    const { data, error } = await supabase
-      .from("clients")
-      .insert({
-        agency_id: agency.id,
-        name,
-      })
-      .select()
-      .single();
-
-    if (error) {
+    try {
+      const data = await api.post<Client>(`agencies/${agency.id}/clients`, { name });
+      await refreshClients();
+      return { client: data, limitReached: false };
+    } catch (error) {
       console.error("Error creating client:", error);
-      return { client: null, limitReached: isPlanLimitError(error.message) };
+      return { client: null, limitReached: error instanceof LimitError };
     }
-
-    await refreshClients();
-    return { client: data, limitReached: false };
   };
 
   const updateClient = async (clientId: string, name: string): Promise<boolean> => {
     if (!can("clients")) return false;
 
-    const { error } = await supabase.from("clients").update({ name }).eq("id", clientId);
-
-    if (error) {
+    try {
+      await api.patch(`clients/${clientId}`, { name });
+    } catch (error) {
       console.error("Error updating client:", error);
       return false;
     }
-
     await refreshClients();
     return true;
   };
@@ -267,9 +197,9 @@ export function AgencyProvider({ children }: { children: ReactNode }) {
   const deleteClient = async (clientId: string): Promise<boolean> => {
     if (!can("clients")) return false;
 
-    const { error } = await supabase.from("clients").delete().eq("id", clientId);
-
-    if (error) {
+    try {
+      await api.delete(`clients/${clientId}`);
+    } catch (error) {
       console.error("Error deleting client:", error);
       return false;
     }

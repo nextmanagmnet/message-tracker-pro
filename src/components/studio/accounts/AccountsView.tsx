@@ -8,8 +8,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { db } from "@/hooks/useModules";
-import { invokeFn } from "@/components/leads/shared";
+import { api } from "@/lib/api";
+import { list } from "@/modules/studio/api";
 import { cn } from "@/lib/utils";
 import { Loading, NotReady } from "@/components/studio/StudioBits";
 import {
@@ -32,10 +32,7 @@ export const AccountsView = ({ agencyId }: { agencyId: string }) => {
   const q = useQuery({
     queryKey: ["studio-accounts", agencyId],
     queryFn: async () => {
-      const r = await db.from("studio_social_accounts").select(ACCOUNT_COLUMNS).eq("agency_id", agencyId)
-        .order("connected_at", { ascending: false });
-      if (r.error) throw r.error;
-      return visibleAccounts((r.data ?? []) as SocialAccount[]);
+      return visibleAccounts(await list<SocialAccount>(agencyId, "social-accounts"));
     },
   });
 
@@ -43,7 +40,7 @@ export const AccountsView = ({ agencyId }: { agencyId: string }) => {
     setBusy(platform);
     setWaiting(null);
     try {
-      const r = await invokeFn<{ configured?: boolean; url?: string }>("studio-connect", { action: "start", platform, agencyId });
+      const r = await api.post<{ configured?: boolean; url?: string }>("studio/connect", { action: "start", platform, agencyId });
       if (connectOutcome(r) === "redirect") window.location.assign(r.url!);
       else setWaiting(platform);
     } catch {
@@ -56,9 +53,9 @@ export const AccountsView = ({ agencyId }: { agencyId: string }) => {
 
   const disconnect = async () => {
     if (!confirm) return;
-    const { error } = await db.rpc("studio_disconnect_account", { p_account: confirm.id });
+    const failed = await api.delete(`studio/${agencyId}/social-accounts/${confirm.id}`).then(() => false, () => true);
     setConfirm(null);
-    if (error) return void toast.error(t("disconnectFailed"));
+    if (failed) return void toast.error(t("disconnectFailed"));
     toast.success(t("disconnected"));
     qc.invalidateQueries({ queryKey: ["studio-accounts", agencyId] });
   };
