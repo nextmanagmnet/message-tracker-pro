@@ -35,6 +35,17 @@ return [
             'driver' => 'sync',
         ],
 
+        // Laravel Cloud's managed worker runs `queue:work cloud`: same jobs table as 'database'.
+        // retry_after must stay above the worker --timeout (300s) or running jobs are retried.
+        'cloud' => [
+            'driver' => 'database',
+            'connection' => env('DB_QUEUE_CONNECTION'),
+            'table' => env('DB_QUEUE_TABLE', 'jobs'),
+            'queue' => env('DB_QUEUE', 'default'),
+            'retry_after' => 330,
+            'after_commit' => false,
+        ],
+
         'database' => [
             'driver' => 'database',
             'connection' => env('DB_QUEUE_CONNECTION'),
