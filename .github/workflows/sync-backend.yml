@@ -1,0 +1,43 @@
+name: Sync backend to Laravel Cloud repo
+
+# Laravel Cloud deploys from the standalone repo 2000mohmd/wob-api (its root is this repo's backend/ folder).
+# On every backend change this copies backend/ there; Laravel Cloud then builds, migrates and deploys on its own.
+# Needs one repo secret: WOB_API_PUSH_TOKEN (a GitHub token with write access to 2000mohmd/wob-api).
+# Branch: laravel-backend until it is merged; then change it to main.
+
+on:
+  push:
+    branches: [laravel-backend]
+    paths: ['backend/**']
+  workflow_dispatch:
+
+concurrency:
+  group: sync-backend
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      TOKEN: ${{ secrets.WOB_API_PUSH_TOKEN }}
+    steps:
+      - name: Check secret
+        id: guard
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::WOB_API_PUSH_TOKEN not set, skipping sync"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.guard.outputs.ready == 'true'
+        with:
+          fetch-depth: 0
+
+      - name: Split backend/ and push
+        if: steps.guard.outputs.ready == 'true'
+        run: |
+          git subtree split --prefix=backend -b wob-api-split
+          git push "https://x-access-token:${TOKEN}@github.com/2000mohmd/wob-api.git" wob-api-split:main
