@@ -30,3 +30,10 @@ Tables `leads`, `integration_jobs`, `bc_connections`, `bc_accounts` are created 
 Not ported: BC funding/top-up (Money), whatsapp_numbers limit trigger, handle_new_user signup, `end_agency_link` on BC disconnect.
 
 Events: listens to Core's `AgencyInviteAccepted` and runs `Pixel::ensure` for the new client (agency-join did). `tiktok-ads/upload-file` also returns a day-long signed `url` for previews.
+
+## Scale (1000 agencies, one worker with a 300 s timeout)
+- The scheduler only dispatches `RunAdsTask` (dispatcher, `withoutOverlapping`, 120 s). It fans out one small `AdsUnit` per ad account / client / audience / 20-event chunk (sync, refresh-tokens, conversion-retry capped at 1000 events per tick, audiences, optimizer, weekly report) via `chunkById(200)`.
+- `AdsUnit`: unique while queued (`task:md5(ids)`), timeout 120 s (optimizer 200 s), re-checks its own preconditions (still expiring, still retryable, still due), writes are upserts. Provider rate limits (HTTP 429, "too many requests" messages, Meta codes 4/17/32/613) throw `RateLimited` and the unit releases itself for `Retry-After` (default 60 s). Units share a `ads-provider` limiter (`ADS_PROVIDER_PER_MINUTE`, default 300).
+- Retention deletes in 2000-row chunks (`ad_clicks` 30 days, `integration_jobs` 30 days).
+- Caps: campaign reads 500, products paged (`?page&per_page`, max 200, answers `total`), audiences 200, overview leads 5000.
+- Indexes: `2026_12_22_300000_ads_scale_indexes` (idempotent).

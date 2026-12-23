@@ -40,11 +40,23 @@ export const atLeast = (l: Pick<Lead, "stage" | "status">, s: Stage) => RANK[sta
 
 export { ApiError, LimitError };
 
-/** Leads of one client, optionally within [from, to] (ISO strings). Shared by the funnel and the dashboards. */
-export const fetchLeads = (clientId: string, o: { from?: string; to?: string; limit?: number } = {}) => {
-  const q = new URLSearchParams(Object.entries(o).flatMap(([k, v]) => (v ? [[k, String(v)]] : [])));
-  return api.get<{ leads: Lead[] }>(`clients/${clientId}/leads?${q}`).then((r) => r.leads);
-};
+/** Leads of one client, optionally within [from, to] (ISO strings), newest first. Pages of 1000 until `limit` (default 1000). */
+export async function fetchLeads(clientId: string, o: { from?: string; to?: string; limit?: number } = {}) {
+  const { limit = 1000, ...range } = o;
+  const out: Lead[] = [];
+  for (let page = 1; out.length < limit; page++) {
+    const q = new URLSearchParams({
+      ...(range.from && { from: range.from }),
+      ...(range.to && { to: range.to }),
+      limit: "1000",
+      page: String(page),
+    });
+    const r = await api.get<{ leads: Lead[]; has_more: boolean }>(`clients/${clientId}/leads?${q}`);
+    out.push(...r.leads);
+    if (!r.has_more) break;
+  }
+  return out.slice(0, limit);
+}
 
 // The Ads module serves these as POST api/ads/<function>/<action> (catalog-import has no action).
 const ADS_FNS = ["tiktok-oauth", "tiktok-ads", "tiktok-audiences", "meta-connect", "ad-optimizer", "weekly-report"];

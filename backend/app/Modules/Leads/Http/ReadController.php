@@ -21,7 +21,8 @@ class ReadController
     public function leads(Request $r, Client $client): JsonResponse
     {
         Gate::authorize('access-client', $client);
-        $q = Lead::where('client_id', $client->id)->orderByDesc('created_at')->limit(min((int) $r->query('limit', 500), 5000));
+        [$limit, $offset] = $this->page($r, 500, 1000);
+        $q = Lead::where('client_id', $client->id)->orderByDesc('created_at')->orderByDesc('id')->limit($limit + 1)->offset($offset);
         if (is_string($r->query('stage'))) {
             $q->where('stage', $r->query('stage'));
         }
@@ -32,22 +33,36 @@ class ReadController
             $q->where('created_at', '<=', $r->query('to'));
         }
 
-        return response()->json(['leads' => $q->get()]);
+        $rows = $q->get();
+
+        return response()->json(['leads' => $rows->take($limit)->values(), 'has_more' => $rows->count() > $limit]);
     }
 
-    public function conversations(Client $client): JsonResponse
+    /** Pagination for every list: ?limit (capped) and ?page (1-based). Fetches one extra row to tell the client whether more follow. */
+    private function page(Request $r, int $default, int $max): array
+    {
+        $limit = max(1, min((int) $r->query('limit', $default), $max));
+
+        return [$limit, ($limit * (max(1, (int) $r->query('page', 1)) - 1))];
+    }
+
+    public function conversations(Request $r, Client $client): JsonResponse
     {
         Gate::authorize('access-client', $client);
+        [$limit, $offset] = $this->page($r, 100, 300);
+        $rows = Conversation::where('client_id', $client->id)->orderByDesc('last_message_at')->orderByDesc('id')->limit($limit + 1)->offset($offset)->get();
 
-        return response()->json(['conversations' => Conversation::where('client_id', $client->id)->orderByDesc('last_message_at')->limit(300)->get()]);
+        return response()->json(['conversations' => $rows->take($limit)->values(), 'has_more' => $rows->count() > $limit]);
     }
 
-    public function messages(Client $client, Conversation $conversation): JsonResponse
+    public function messages(Request $r, Client $client, Conversation $conversation): JsonResponse
     {
         Gate::authorize('access-client', $client);
         abort_unless($conversation->client_id === $client->id, 404);
+        [$limit, $offset] = $this->page($r, 500, 500);
+        $rows = Message::where('conversation_id', $conversation->id)->orderBy('created_at')->orderBy('id')->limit($limit + 1)->offset($offset)->get();
 
-        return response()->json(['messages' => Message::where('conversation_id', $conversation->id)->orderBy('created_at')->limit(500)->get()]);
+        return response()->json(['messages' => $rows->take($limit)->values(), 'has_more' => $rows->count() > $limit]);
     }
 
     public function numbers(Client $client): JsonResponse
@@ -91,15 +106,18 @@ class ReadController
     {
         Gate::authorize('access-client', $client);
         $r->validate(['from' => 'required|date', 'to' => 'required|date']);
+        [$limit, $offset] = $this->page($r, 500, 500);
         $rows = Conversation::where('client_id', $client->id)->whereBetween('last_message_at', [$r->query('from'), $r->query('to')])
-            ->orderByDesc('last_message_at')->limit(500)->get();
+            ->orderByDesc('last_message_at')->orderByDesc('id')->limit($limit + 1)->offset($offset)->get();
+        $more = $rows->count() > $limit;
+        $rows = $rows->take($limit);
         $leads = Lead::whereIn('id', $rows->pluck('lead_id'))->get()->keyBy('id');
         $last = Message::whereIn('conversation_id', $rows->pluck('id'))->orderByDesc('created_at')->get(['conversation_id', 'text'])->unique('conversation_id')->pluck('text', 'conversation_id');
         $chats = $rows->filter(fn ($c) => $leads->has($c->lead_id))->map(fn ($c) => $c->toArray() + ['lead' => $leads[$c->lead_id], 'last_message_text' => $last[$c->id] ?? null])->values();
-        $started = Conversation::where('client_id', $client->id)->whereBetween('created_at', [$r->query('from'), $r->query('to')])->limit(5000)
+        $started = Conversation::where('client_id', $client->id)->whereBetween('created_at', [$r->query('from'), $r->query('to')])->limit(2000)
             ->get(['assigned_to', 'created_at', 'first_reply_at', 'last_inbound_at', 'last_outbound_at', 'last_message_at']);
 
-        return response()->json(['chats' => $chats, 'started' => $started]);
+        return response()->json(['chats' => $chats, 'started' => $started, 'has_more' => $more]);
     }
 
     // Everything the lead drawer shows in one read.

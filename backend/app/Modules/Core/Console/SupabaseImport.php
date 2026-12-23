@@ -36,7 +36,7 @@ class SupabaseImport extends Command
     private const ORDER = ['profiles', 'agencies', 'clients', 'agency_members', 'team_invites', 'client_invites',
         'platform_admins', 'modules', 'module_plans', 'agency_modules', 'agency_limits'];
 
-    private const KEYS = ['agency_modules' => ['agency_id', 'module_id'], 'agency_limits' => ['agency_id'], 'platform_admins' => ['user_id']];
+    private const KEYS = ['agency_modules' => ['agency_id', 'module_id'], 'agency_limits' => ['agency_id'], 'platform_admins' => ['user_id'], 'wallets' => ['client_id']];
 
     public function handle(): int
     {

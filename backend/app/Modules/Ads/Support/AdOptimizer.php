@@ -211,19 +211,36 @@ class AdOptimizer
         return [['success' => true, 'status' => 'applied', 'result' => $result], 200];
     }
 
-    /** Weekly schedule: analyze every client with TikTok connected, in their weekly-report language. */
+    /** One client, in their weekly-report language. RateLimited propagates for the queue to retry. */
+    public static function runOne(string $clientId): array
+    {
+        $lang = DB::table('weekly_report_settings')->where('client_id', $clientId)->value('language') === 'ar' ? 'ar' : 'en';
+        try {
+            $r = self::analyze($clientId, $lang);
+            Jobs::log('ad-optimizer', 'success', $clientId, $r);
+
+            return $r;
+        } catch (RateLimited $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            Jobs::log('ad-optimizer', 'failed', $clientId, [], $e->getMessage());
+
+            return ['error' => $e->getMessage()];
+        }
+    }
+
+    /** Client ids with TikTok connected. */
+    public static function clientIds()
+    {
+        return TiktokAccount::whereNotNull('client_id')->distinct()->select('client_id');
+    }
+
+    /** Synchronous loop (CLI and tests); production runs one queued job per client. */
     public static function runAll(): array
     {
         $results = [];
-        foreach (TiktokAccount::whereNotNull('client_id')->distinct()->pluck('client_id') as $clientId) {
-            $lang = DB::table('weekly_report_settings')->where('client_id', $clientId)->value('language') === 'ar' ? 'ar' : 'en';
-            try {
-                $results[$clientId] = self::analyze($clientId, $lang);
-                Jobs::log('ad-optimizer', 'success', $clientId, $results[$clientId]);
-            } catch (\Throwable $e) {
-                $results[$clientId] = ['error' => $e->getMessage()];
-                Jobs::log('ad-optimizer', 'failed', $clientId, [], $e->getMessage());
-            }
+        foreach (self::clientIds()->pluck('client_id') as $clientId) {
+            $results[$clientId] = self::runOne($clientId);
         }
 
         return $results;

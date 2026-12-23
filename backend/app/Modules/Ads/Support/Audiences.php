@@ -104,24 +104,44 @@ class Audiences
         }
     }
 
-    /** Scheduler: re-uploads every ready (or failed: last week's hiccup must not stop the refresh) audience. */
+    /** Audiences the weekly refresh re-uploads: ready, or failed (last week's hiccup must not stop it). */
+    public static function refreshable()
+    {
+        return TiktokAudience::whereIn('status', ['ready', 'failed'])->whereNotNull('tiktok_audience_id');
+    }
+
+    /** One audience. Returns null when skipped, true on success, or the error message. RateLimited propagates for the queue to retry. */
+    public static function refreshOne(string $id): bool|string|null
+    {
+        $row = self::refreshable()->find($id);
+        $account = $row ? self::account($row->client_id) : null;
+        if (! $account) {
+            return null;
+        }
+        try {
+            self::sync($account, $row);
+            Jobs::log('tiktok-audiences', 'success', $row->client_id, ['audience' => $row->id]);
+
+            return true;
+        } catch (RateLimited $e) {
+            $row->update(['status' => 'ready', 'error' => null]); // sync() marked it failed; the retry is coming
+            throw $e;
+        } catch (Throwable $e) {
+            Jobs::log('tiktok-audiences', 'failed', $row->client_id, ['audience' => $row->id], $e->getMessage());
+
+            return $e->getMessage();
+        }
+    }
+
+    /** Synchronous loop (CLI and tests); production runs one queued job per audience. */
     public static function refreshAll(): array
     {
         $refreshed = 0;
         $failures = [];
-        foreach (TiktokAudience::whereIn('status', ['ready', 'failed'])->whereNotNull('tiktok_audience_id')->get() as $row) {
-            $account = self::account($row->client_id);
-            if (! $account) {
-                continue;
-            }
-            try {
-                self::sync($account, $row);
-                $refreshed++;
-            } catch (Throwable $e) {
-                $failures[$row->id] = $e->getMessage();
-            }
+        foreach (self::refreshable()->pluck('id') as $id) {
+            $r = self::refreshOne($id);
+            $r === true ? $refreshed++ : ($r === null ?: $failures[$id] = $r);
         }
-        Jobs::log('tiktok-audiences', $failures ? 'partial' : 'success', null, ['refreshed' => $refreshed, 'failures' => $failures]);
 
         return compact('refreshed', 'failures');
     }

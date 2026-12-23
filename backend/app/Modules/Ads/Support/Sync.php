@@ -47,54 +47,102 @@ class Sync
         return $list;
     }
 
-    public static function run(?string $onlyClientId = null, int $days = 7): array
+    /** [start, end] of the sync window. Tomorrow (UTC): ad accounts ahead of UTC are already in "tomorrow"; TikTok accepts it. */
+    public static function window(int $days): array
     {
         $days = min(90, max(1, $days));
-        // Tomorrow (UTC): ad accounts ahead of UTC are already in "tomorrow"; TikTok accepts it.
-        $end = gmdate('Y-m-d', time() + 86400);
-        $start = gmdate('Y-m-d', time() - $days * 86400);
+
+        return [gmdate('Y-m-d', time() - $days * 86400), gmdate('Y-m-d', time() + 86400)];
+    }
+
+    /** One TikTok ad account (idempotent upserts). Returns ['key', 'campaigns'] or ['key', 'error']; RateLimited propagates so the queue can retry. */
+    public static function tiktokUnit(string $id, int $days = 7): array
+    {
+        $a = TiktokAccount::find($id);
+        if (! $a) {
+            return ['key' => $id, 'campaigns' => 0];
+        }
+        [$start, $end] = self::window($days);
+        try {
+            $list = self::tiktokAccount($a, $start, $end);
+            Jobs::log('sync-campaigns', 'success', $a->client_id, ['advertiser_id' => $a->advertiser_id, 'campaigns' => count($list), 'window' => compact('start', 'end')]);
+
+            return ['key' => $a->advertiser_id, 'campaigns' => count($list)];
+        } catch (RateLimited $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            Jobs::log('sync-campaigns', 'failed', $a->client_id, ['advertiser_id' => $a->advertiser_id], $e->getMessage());
+
+            return ['key' => $a->advertiser_id, 'error' => $e->getMessage()];
+        }
+    }
+
+    /** One Meta ad account's campaign insights. Same return shape as tiktokUnit. */
+    public static function metaUnit(string $id, int $days = 7): array
+    {
+        $a = MetaAccount::find($id);
+        if (! $a || ! $a->ads_token || ! $a->ad_account_id) {
+            return ['key' => $id, 'campaigns' => 0];
+        }
+        [$start, $end] = self::window($days);
+        try {
+            $res = Http::timeout(30)->get("https://graph.facebook.com/v21.0/act_{$a->ad_account_id}/insights", [
+                'level' => 'campaign', 'fields' => 'campaign_id,campaign_name,spend,clicks,impressions',
+                'time_range' => json_encode(['since' => $start, 'until' => $end]), 'limit' => '500', 'access_token' => $a->ads_token,
+            ]);
+            RateLimited::guard($res->status(), $res->json('error.message'), $res->json('error.code'), $res->header('Retry-After'));
+            if (! $res->ok() || $res->json('error')) {
+                throw new \RuntimeException($res->json('error.message') ?? "Meta error {$res->status()}");
+            }
+            $rows = $res->json('data') ?? [];
+            foreach ($rows as $r) {
+                DB::table('meta_campaigns')->upsert([[
+                    'id' => (string) \Illuminate\Support\Str::uuid(), 'client_id' => $a->client_id, 'meta_account_id' => $a->id, 'campaign_id' => $r['campaign_id'],
+                    'campaign_name' => $r['campaign_name'] ?? null, 'spend' => (float) ($r['spend'] ?? 0), 'clicks' => (int) ($r['clicks'] ?? 0),
+                    'impressions' => (int) ($r['impressions'] ?? 0), 'updated_at' => now(),
+                ]], ['client_id', 'campaign_id'], ['meta_account_id', 'campaign_name', 'spend', 'clicks', 'impressions', 'updated_at']);
+            }
+            Jobs::log('sync-campaigns', 'success', $a->client_id, ['provider' => 'meta', 'ad_account_id' => $a->ad_account_id, 'campaigns' => count($rows)]);
+
+            return ['key' => $a->ad_account_id, 'campaigns' => count($rows)];
+        } catch (RateLimited $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            Jobs::log('sync-campaigns', 'failed', $a->client_id, ['provider' => 'meta', 'ad_account_id' => $a->ad_account_id], $e->getMessage());
+
+            return ['key' => $a->ad_account_id, 'error' => $e->getMessage()];
+        }
+    }
+
+    /** Account ids to sync, as lazy id chunks: the scheduler fans these out one small job per account. */
+    public static function ids(?string $onlyClientId = null): array
+    {
+        $scope = fn ($q) => $q->when($onlyClientId, fn ($q) => $q->where('client_id', $onlyClientId));
+
+        return [
+            'tiktok' => $scope(TiktokAccount::query())->select('id'),
+            'meta' => $scope(MetaAccount::query()->whereNotNull('ads_token')->whereNotNull('ad_account_id'))->select('id'),
+        ];
+    }
+
+    /** Synchronous loop over every account (CLI and tests); production runs the per-account queued jobs instead. */
+    public static function run(?string $onlyClientId = null, int $days = 7): array
+    {
         $synced = 0;
+        $accounts = 0;
         $failures = [];
-
-        $accounts = TiktokAccount::query()->when($onlyClientId, fn ($q) => $q->where('client_id', $onlyClientId))->get();
-        foreach ($accounts as $a) {
-            try {
-                $list = self::tiktokAccount($a, $start, $end);
-                $synced += count($list);
-                Jobs::log('sync-campaigns', 'success', $a->client_id, ['advertiser_id' => $a->advertiser_id, 'campaigns' => count($list), 'window' => compact('start', 'end')]);
-            } catch (Throwable $e) {
-                $failures[$a->advertiser_id] = $e->getMessage();
-                Jobs::log('sync-campaigns', 'failed', $a->client_id, ['advertiser_id' => $a->advertiser_id], $e->getMessage());
+        foreach (self::ids($onlyClientId) as $kind => $query) {
+            foreach ($query->pluck('id') as $id) {
+                $accounts++;
+                try {
+                    $r = $kind === 'tiktok' ? self::tiktokUnit($id, $days) : self::metaUnit($id, $days);
+                } catch (RateLimited $e) {
+                    $r = ['key' => $id, 'error' => $e->getMessage()];
+                }
+                isset($r['error']) ? $failures[$r['key']] = $r['error'] : $synced += $r['campaigns'];
             }
         }
 
-        $metaAccounts = MetaAccount::query()->whereNotNull('ads_token')->whereNotNull('ad_account_id')
-            ->when($onlyClientId, fn ($q) => $q->where('client_id', $onlyClientId))->get();
-        foreach ($metaAccounts as $a) {
-            try {
-                $res = Http::timeout(30)->get("https://graph.facebook.com/v21.0/act_{$a->ad_account_id}/insights", [
-                    'level' => 'campaign', 'fields' => 'campaign_id,campaign_name,spend,clicks,impressions',
-                    'time_range' => json_encode(['since' => $start, 'until' => $end]), 'limit' => '500', 'access_token' => $a->ads_token,
-                ]);
-                if (! $res->ok() || $res->json('error')) {
-                    throw new \RuntimeException($res->json('error.message') ?? "Meta error {$res->status()}");
-                }
-                $rows = $res->json('data') ?? [];
-                foreach ($rows as $r) {
-                    DB::table('meta_campaigns')->upsert([[
-                        'id' => (string) \Illuminate\Support\Str::uuid(), 'client_id' => $a->client_id, 'meta_account_id' => $a->id, 'campaign_id' => $r['campaign_id'],
-                        'campaign_name' => $r['campaign_name'] ?? null, 'spend' => (float) ($r['spend'] ?? 0), 'clicks' => (int) ($r['clicks'] ?? 0),
-                        'impressions' => (int) ($r['impressions'] ?? 0), 'updated_at' => now(),
-                    ]], ['client_id', 'campaign_id'], ['meta_account_id', 'campaign_name', 'spend', 'clicks', 'impressions', 'updated_at']);
-                    $synced++;
-                }
-                Jobs::log('sync-campaigns', 'success', $a->client_id, ['provider' => 'meta', 'ad_account_id' => $a->ad_account_id, 'campaigns' => count($rows)]);
-            } catch (Throwable $e) {
-                $failures[$a->ad_account_id] = $e->getMessage();
-                Jobs::log('sync-campaigns', 'failed', $a->client_id, ['provider' => 'meta', 'ad_account_id' => $a->ad_account_id], $e->getMessage());
-            }
-        }
-
-        return ['success' => true, 'accounts' => $accounts->count() + $metaAccounts->count(), 'campaignsSynced' => $synced, 'failures' => $failures];
+        return ['success' => true, 'accounts' => $accounts, 'campaignsSynced' => $synced, 'failures' => $failures];
     }
 }

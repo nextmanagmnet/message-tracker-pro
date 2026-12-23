@@ -32,7 +32,7 @@ class TiktokAudiencesController extends AdsController
         $count = fn (array $stages) => DB::table('leads')->where('client_id', $client->id)->whereIn('stage', $stages)->count();
 
         return response()->json([
-            'audiences' => TiktokAudience::where('client_id', $client->id)->orderBy('created_at')->get(),
+            'audiences' => TiktokAudience::where('client_id', $client->id)->orderBy('created_at')->limit(200)->get(),
             'connected' => (bool) Audiences::account($client->id),
             'counts' => ['buyers' => $count(Audiences::SOURCE_STAGES['buyers']), 'qualified' => $count(Audiences::SOURCE_STAGES['qualified'])],
             'minSize' => Audiences::MIN_SIZE,

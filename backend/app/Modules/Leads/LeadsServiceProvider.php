@@ -16,8 +16,8 @@ class LeadsServiceProvider extends ServiceProvider
 
         $this->app->booted(function () {
             $schedule = $this->app->make(Schedule::class);
-            $schedule->call(fn () => app(AnalyzeConversations::class)())->name('leads:analyze-conversations')->everyFiveMinutes()->withoutOverlapping();
-            $schedule->call(fn () => app(SendFollowUps::class)(app(Support\WhatsAppSender::class)))->name('leads:ai-followups')->everyFifteenMinutes()->withoutOverlapping();
+            $schedule->call(fn () => AnalyzeConversations::fanOut())->name('leads:analyze-conversations')->everyFiveMinutes()->withoutOverlapping();
+            $schedule->call(fn () => SendFollowUps::fanOut())->name('leads:ai-followups')->everyFifteenMinutes()->withoutOverlapping();
         });
     }
 }

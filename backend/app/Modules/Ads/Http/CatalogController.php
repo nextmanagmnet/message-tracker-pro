@@ -58,7 +58,11 @@ class CatalogController
 
     public function index(Request $request, string $client): JsonResponse
     {
-        return response()->json(['products' => Product::where('client_id', $this->client($request, $client)->id)->orderByDesc('created_at')->get()]);
+        // Paged: ?page=1&per_page=100 (max 200). `products` stays the plain list the app reads; `total` tells it when to ask for more.
+        $per = min(200, max(1, (int) $request->query('per_page', 100)));
+        $q = Product::where('client_id', $this->client($request, $client)->id);
+
+        return response()->json(['products' => (clone $q)->orderByDesc('created_at')->forPage(max(1, (int) $request->query('page', 1)), $per)->get(), 'total' => $q->count()]);
     }
 
     private function rules(): array

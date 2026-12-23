@@ -34,3 +34,11 @@ All need a login; `access-client` scoping (agency staff, or a client-role user o
 | `PATCH api/leads/{lead}` | owner/admin/platform admin only; whitelisted: status, stage, is_real, campaign_id, ad_id, ad_platform, order_value, order_currency |
 
 Conversion retry glue: `App\Modules\Ads\Support\Conversions::send` is reusable; Leads needs nothing more.
+
+## Scale (1000 lines, database queue, 300s worker timeout)
+
+- `POST/GET api/whatsapp-webhook`: verifies the signature/bearer token, dispatches `Webhook\ProcessDelivery` (tries 3, backoff 10/60s) and returns 200. All storage runs in the job; replays are deduped on `messages.external_id`. The AI reply stays a delayed `RunAiAgent` job.
+- Analysis: the 5-minute tick calls `AnalyzeConversations::fanOut()`, which queues up to 500 due chats as `AnalyzeBatch` jobs of 10 (200s soft deadline, 240s timeout). A cache key per chat stops a chat being queued twice in 10 minutes, and a batch re-checks "still due".
+- Follow-ups: the 15-minute tick calls `SendFollowUps::fanOut()`, one `FollowUpClient` job per client (tries 1, one in flight per client, 200s soft deadline).
+- Indexes: `2026_12_22_400000_leads_scale_indexes.php` (webhook lead lookup, follow-up scan, line stats, sent-event counts). Needs the cache store shared between web and worker (database/redis) for the dedupe keys.
+- Lists take `?limit&page` and return `has_more` (leads max 1000/page, conversations 300, messages 500, inbox 500).

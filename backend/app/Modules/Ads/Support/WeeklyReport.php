@@ -294,25 +294,45 @@ class WeeklyReport
         return null;
     }
 
+    /** One client's report if it is due (re-checked here, so a duplicate job never double-sends). Returns true when sent. */
+    public static function runOne(string $clientId): bool
+    {
+        $s = DB::table('weekly_report_settings')->where('client_id', $clientId)->where('enabled', true)->first();
+        if (! $s || ! self::isDue($s, time())) {
+            return false;
+        }
+        try {
+            $reason = self::deliver($s, self::compose($s->client_id, $s->language === 'ar' ? 'ar' : 'en', $s->timezone), true);
+            if ($reason) {
+                Jobs::log('weekly-report', 'skipped', $s->client_id, ['reason' => $reason]);
+
+                return false;
+            }
+            Jobs::log('weekly-report', 'success', $s->client_id);
+
+            return true;
+        } catch (RateLimited $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            report($e);
+            Jobs::log('weekly-report', 'error', $s->client_id, [], $e->getMessage());
+
+            return false;
+        }
+    }
+
+    /** Settings rows that might be due this hour; the unit does the exact check. */
+    public static function candidates()
+    {
+        return DB::table('weekly_report_settings')->where('enabled', true);
+    }
+
+    /** Synchronous loop (CLI and tests); production runs one queued job per client. */
     public static function runCron(): array
     {
         $sent = 0;
-        foreach (DB::table('weekly_report_settings')->where('enabled', true)->get() as $s) {
-            if (! self::isDue($s, time())) {
-                continue;
-            }
-            try {
-                $reason = self::deliver($s, self::compose($s->client_id, $s->language === 'ar' ? 'ar' : 'en', $s->timezone), true);
-                if ($reason) {
-                    Jobs::log('weekly-report', 'skipped', $s->client_id, ['reason' => $reason]);
-                } else {
-                    $sent++;
-                    Jobs::log('weekly-report', 'success', $s->client_id);
-                }
-            } catch (Throwable $e) {
-                report($e);
-                Jobs::log('weekly-report', 'error', $s->client_id, [], $e->getMessage());
-            }
+        foreach (self::candidates()->pluck('client_id') as $clientId) {
+            $sent += self::runOne($clientId) ? 1 : 0;
         }
 
         return ['success' => true, 'sent' => $sent];

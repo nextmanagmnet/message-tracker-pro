@@ -94,7 +94,7 @@ class AdsReadController
         $leads = DB::table('leads')->whereIn('client_id', $ids)
             ->when(is_string($request->query('from')), fn ($q) => $q->where('created_at', '>=', $request->query('from')))
             ->when(is_string($request->query('to')), fn ($q) => $q->where('created_at', '<=', $request->query('to')))
-            ->limit(10000)->get(['status', 'client_id']);
+            ->limit(5000)->get(['status', 'client_id']);
 
         return response()->json(['leads' => $leads,
             'spend' => DB::table('tiktok_campaigns')->whereIn('client_id', $ids)->groupBy('client_id')->selectRaw('client_id, sum(spend) as spend')->pluck('spend', 'client_id')]);
@@ -124,8 +124,8 @@ class AdsReadController
         $c = $this->client($request, $client);
 
         return response()->json([
-            'tiktok' => DB::table('tiktok_campaigns')->where('client_id', $c->id)->orderByDesc('spend')->get(),
-            'meta' => DB::table('meta_campaigns')->where('client_id', $c->id)->orderByDesc('spend')->get(),
+            'tiktok' => DB::table('tiktok_campaigns')->where('client_id', $c->id)->orderByDesc('spend')->limit(500)->get(),
+            'meta' => DB::table('meta_campaigns')->where('client_id', $c->id)->orderByDesc('spend')->limit(500)->get(),
         ]);
     }
 

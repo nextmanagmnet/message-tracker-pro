@@ -7,7 +7,9 @@ use App\Models\AgencyMember;
 use App\Models\Client;
 use App\Models\User;
 use App\Modules\Leads\AiAgent;
+use App\Modules\Leads\Jobs\AnalyzeBatch;
 use App\Modules\Leads\Jobs\AnalyzeConversations;
+use App\Modules\Leads\Jobs\FollowUpClient;
 use App\Modules\Leads\Jobs\RunAiAgent;
 use App\Modules\Leads\Jobs\SendFollowUps;
 use App\Modules\Leads\Models\AiAgentSettings;
@@ -16,6 +18,8 @@ use App\Modules\Leads\Models\Lead;
 use App\Modules\Leads\Models\Message;
 use App\Modules\Leads\Models\WhatsappNumber;
 use App\Modules\Leads\Support\WhatsAppSender;
+use App\Modules\Leads\Webhook\MessageHandler;
+use App\Modules\Leads\Webhook\ProcessDelivery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\DB;
@@ -248,7 +252,7 @@ class LeadsTest extends TestCase
 
     public function test_opt_out_stops_the_ai_and_ai_enabled_chats_trigger_the_agent(): void
     {
-        Queue::fake();
+        Queue::fake([RunAiAgent::class]); // the delivery itself runs inline (sync queue)
         AiAgentSettings::create(['client_id' => $this->client->id, 'enabled' => true]);
         $this->postMeta($this->metaBody('what is the price?', 'w1'))->assertOk();
         $this->assertSame('ai_active', Conversation::firstOrFail()->agent_status);
@@ -769,5 +773,86 @@ class LeadsTest extends TestCase
         Sanctum::actingAs($this->outsider);
         $this->putJson($url, ['enabled' => false])->assertForbidden();
         $this->assertTrue(AiAgentSettings::find($this->client->id)->enabled);
+    }
+
+    // ---------------------------------------------------------------- scale: fast ack, fan-out, pagination
+
+    public function test_webhook_acknowledges_after_the_signature_and_queues_the_work(): void
+    {
+        Queue::fake();
+        $raw = $this->metaBody('hi there', 'wamid.fast');
+        $this->postMeta($raw)->assertOk()->assertJson(['success' => true]);
+        Queue::assertPushed(ProcessDelivery::class, fn ($j) => $j->kind === 'meta');
+        $this->assertSame(0, Lead::count()); // nothing stored on the request
+
+        Queue::fake(); // reset
+        $this->postMeta($raw, 'sha256=bad')->assertUnauthorized();
+        Queue::assertNothingPushed();
+
+        // the queued job stores it, and running it twice (retry / duplicate delivery) adds nothing
+        $job = new ProcessDelivery('meta', json_decode($raw, true));
+        $job->handle(app(MessageHandler::class));
+        $job->handle(app(MessageHandler::class));
+        $this->assertSame([1, 1], [Lead::count(), Message::where('text', 'hi there')->count()]);
+    }
+
+    public function test_analysis_fans_out_in_batches_and_never_queues_a_chat_twice(): void
+    {
+        $ids = [];
+        foreach (range(1, 25) as $i) {
+            $c = $this->conv($this->lead(['stage' => 'real', 'sender_phone_hash' => "s$i"]));
+            $this->msg($c, 'in', 'lead', 'hi');
+            $c->update(['last_message_at' => now()->subMinutes(10)]);
+            $ids[] = $c->id;
+        }
+        Queue::fake();
+        $this->assertSame(25, AnalyzeConversations::fanOut());
+        Queue::assertPushed(AnalyzeBatch::class, 3);
+        Queue::assertPushed(AnalyzeBatch::class, fn ($j) => count($j->ids) === 10);
+        $this->assertSame(0, AnalyzeConversations::fanOut()); // already queued: skipped
+
+        $this->llmReply = ['is_spam' => false, 'stage' => 'qualified', 'order_value' => null, 'currency' => null, 'confidence' => 0.9, 'evidence' => 'x', 'language' => 'en'];
+        $batch = new AnalyzeBatch(array_slice($ids, 0, 10));
+        $batch->handle(new AnalyzeConversations);
+        $this->assertSame(10, Conversation::whereNotNull('analyzed_at')->count());
+        $batch->handle(new AnalyzeConversations); // rerun is a no-op
+        $this->assertSame(10, Conversation::whereNotNull('analyzed_at')->count());
+        $this->assertSame(10, Lead::where('stage', 'qualified')->count());
+
+        config(['services.llm.api_key' => null]);
+        $this->assertSame(0, AnalyzeConversations::fanOut());
+    }
+
+    public function test_follow_ups_fan_out_one_job_per_client_and_a_job_only_touches_its_client(): void
+    {
+        $this->travelTo(now()->setTime(12, 0));
+        $conv = $this->aiChat(['follow_up_enabled' => true, 'follow_up_delay_hours' => 24, 'follow_up_max' => 1]);
+        $conv->update(['last_outbound_at' => now()->subHours(30), 'last_inbound_at' => now()->subHours(31)]);
+        $this->llmReply = ['message' => 'Still interested?'];
+        AiAgentSettings::create(['client_id' => $this->otherClient->id, 'enabled' => true, 'follow_up_enabled' => false]);
+
+        Queue::fake();
+        $this->assertSame(1, SendFollowUps::fanOut());
+        Queue::assertPushed(FollowUpClient::class, fn ($j) => $j->clientId === $this->client->id);
+        $this->assertSame(0, SendFollowUps::fanOut()); // one in flight per client
+
+        $sender = app(WhatsAppSender::class);
+        $this->assertSame(0, (new SendFollowUps)($sender, [$this->otherClient->id]));
+        $this->assertSame(0, Message::where('author', 'ai')->where('text', 'Still interested?')->count());
+        $this->assertSame(1, (new SendFollowUps)($sender, [$this->client->id]));
+    }
+
+    public function test_lists_are_paginated(): void
+    {
+        foreach (range(1, 5) as $i) {
+            $this->lead(['sender_phone_hash' => "p$i", 'created_at' => now()->subMinutes($i)]);
+        }
+        Sanctum::actingAs($this->admin);
+        $u = "/api/clients/{$this->client->id}/leads";
+        $p1 = $this->getJson("$u?limit=2&page=1")->assertOk();
+        $this->assertSame([2, true], [count($p1->json('leads')), $p1->json('has_more')]);
+        $p3 = $this->getJson("$u?limit=2&page=3")->assertOk();
+        $this->assertSame([1, false], [count($p3->json('leads')), $p3->json('has_more')]);
+        $this->assertNotSame($p1->json('leads.0.id'), $p3->json('leads.0.id'));
     }
 }

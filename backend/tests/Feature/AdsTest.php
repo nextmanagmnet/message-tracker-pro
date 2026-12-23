@@ -6,6 +6,7 @@ use App\Models\Agency;
 use App\Models\AgencyMember;
 use App\Models\Client;
 use App\Models\User;
+use App\Modules\Ads\Jobs\AdsUnit;
 use App\Modules\Ads\Jobs\RunAdsTask;
 use App\Modules\Ads\Models\AdLaunch;
 use App\Modules\Ads\Models\AdRecommendation;
@@ -21,6 +22,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -563,6 +565,7 @@ class AdsTest extends TestCase
         $a = TiktokAudience::create(['client_id' => $this->client->id, 'name' => 'A', 'source' => 'buyers', 'tiktok_audience_id' => 'aud1', 'status' => 'failed', 'error' => 'old']);
         TiktokAudience::create(['client_id' => $this->client->id, 'name' => 'Pending', 'source' => 'buyers', 'status' => 'pending']);
         $this->tt['dmp/custom_audience/file/upload/'] = $this->ok(['file_path' => 'fp']);
+        config(['queue.default' => 'sync']); // the dispatcher fans out; run the per-audience unit inline
         (new RunAdsTask('tiktok-audiences'))->handle();
         $this->assertSame(['ready', null], [$a->fresh()->status, $a->fresh()->error]);
         $this->assertSame(1, $this->called('dmp/custom_audience/update/'));
@@ -768,6 +771,7 @@ class AdsTest extends TestCase
             $e = collect($this->app->make(\Illuminate\Console\Scheduling\Schedule::class)->events())->first(fn ($e) => $e->description === "ads:{$t}");
             $this->assertNotNull($e, "ads:{$t} is scheduled (have: ".implode(',', $names).')');
             $this->assertSame($cron, $e->expression);
+            $this->assertTrue($e->withoutOverlapping, "ads:{$t} dispatcher must not overlap");
         }
     }
 
@@ -1005,5 +1009,181 @@ class AdsTest extends TestCase
         $this->as($this->viewer)->getJson("/api/ads/clients/{$this->client->id}/conversions-sent")->assertOk()->assertJsonPath('count', 0);
         $this->as($this->viewer)->getJson("/api/ads/agencies/{$a}/links/{$this->client->id}")->assertStatus(404);
         $this->as($this->outsider)->getJson("/api/ads/agencies/{$a}/links/{$this->client->id}")->assertStatus(403);
+    }
+
+    // ---------------------------------------------------------------- scale: fan-out, rate limits, retention
+
+    private function accounts(int $n): array
+    {
+        return array_map(fn ($i) => $this->connectTikTok(null, ['advertiser_id' => (string) (7000 + $i)]), range(1, $n));
+    }
+
+    public function test_every_scheduled_task_fans_out_to_small_unit_jobs_without_calling_a_provider(): void
+    {
+        Queue::fake();
+        $this->accounts(3);
+        MetaAccount::create(['client_id' => $this->client->id, 'ad_account_id' => '5', 'ads_token' => 'ads-token-secret-1234567']);
+        (new RunAdsTask('sync-campaigns'))->handle();
+        Queue::assertPushed(AdsUnit::class, 4);
+        Queue::assertPushed(AdsUnit::class, fn ($j) => $j->task === 'sync-campaigns' && count($j->ids) === 1 && ($j->args['kind'] ?? null) === 'meta');
+        $this->assertSame([], $this->calls);
+
+        // only tokens that expire within 7 days (or have no known expiry), plus the shared WhatsApp token check
+        Queue::fake();
+        TiktokAccount::query()->update(['token_expires_at' => now()->addDays(30)]);
+        TiktokAccount::first()->update(['token_expires_at' => now()->addDay()]);
+        (new RunAdsTask('refresh-tokens'))->handle();
+        Queue::assertPushed(AdsUnit::class, 2);
+        Queue::assertPushed(AdsUnit::class, fn ($j) => $j->ids === ['whatsapp-token']);
+
+        // optimizer: one per client with TikTok connected; audiences: only refreshable ones; weekly: only enabled
+        Queue::fake();
+        TiktokAudience::create(['client_id' => $this->client->id, 'name' => 'R', 'source' => 'buyers', 'tiktok_audience_id' => 'a1', 'status' => 'ready']);
+        TiktokAudience::create(['client_id' => $this->client->id, 'name' => 'P', 'source' => 'buyers', 'status' => 'pending']);
+        DB::table('weekly_report_settings')->insert([['client_id' => $this->client->id, 'enabled' => true], ['client_id' => $this->other->id, 'enabled' => false]]);
+        foreach (['ad-optimizer' => 1, 'tiktok-audiences' => 1, 'weekly-report' => 1, 'ad-clicks-retention' => 1] as $task => $n) {
+            (new RunAdsTask($task))->handle();
+            Queue::assertPushed(AdsUnit::class, fn ($j) => $j->task === $task);
+        }
+        Queue::assertPushed(AdsUnit::class, 4);
+    }
+
+    public function test_conversion_retry_fans_out_in_chunks_and_a_duplicate_unit_sends_nothing_twice(): void
+    {
+        $this->connectTikTok();
+        DB::table('tiktok_pixels')->insert(['id' => (string) Str::uuid(), 'client_id' => $this->client->id, 'pixel_code' => 'PX']);
+        $lead = $this->lead();
+        $ids = [];
+        foreach (range(1, 45) as $i) {
+            $ids[] = ConversionEvent::create(['client_id' => $this->client->id, 'lead_id' => $lead, 'platform' => 'tiktok', 'event_name' => 'Contact', 'stage' => 'real',
+                'event_id' => "e{$i}", 'status' => 'failed', 'attempts' => 1, 'created_at' => now()->subHour()])->id;
+        }
+        Queue::fake();
+        (new RunAdsTask('conversion-retry'))->handle();
+        Queue::assertPushed(AdsUnit::class, 3); // 20 + 20 + 5
+        Queue::assertPushed(AdsUnit::class, fn ($j) => count($j->ids) <= 20);
+        $unit = new AdsUnit('conversion-retry', array_slice($ids, 0, 20));
+        $unit->handle();
+        $this->assertSame(20, $this->called('event/track/'));
+        (new AdsUnit('conversion-retry', array_slice($ids, 0, 20)))->handle(); // duplicate delivery of the same job
+        $this->assertSame(20, $this->called('event/track/'));
+        $this->assertSame(20, ConversionEvent::where('status', 'sent')->count());
+    }
+
+    public function test_a_sync_unit_is_idempotent_isolated_per_account_and_logged(): void
+    {
+        [$a, $b] = $this->accounts(2);
+        $this->tt['campaign/get/'] = fn (HttpRequest $r) => str_contains($r->url(), 'advertiser_id=7002') ? ['code' => 40002, 'message' => 'bad account'] : $this->ok(['list' => [['campaign_id' => 'c1', 'campaign_name' => 'Camp']]]);
+        $this->tt['report/integrated/get/'] = $this->ok(['list' => [['dimensions' => ['campaign_id' => 'c1'], 'metrics' => ['spend' => '3', 'clicks' => '1', 'impressions' => '9']]]]);
+        foreach ([1, 2] as $_) {
+            (new AdsUnit('sync-campaigns', [$a->id], ['kind' => 'tiktok']))->handle();
+            (new AdsUnit('sync-campaigns', [$b->id], ['kind' => 'tiktok']))->handle(); // fails, must not throw or touch a's rows
+        }
+        $this->assertSame(1, DB::table('tiktok_campaigns')->count());
+        $this->assertSame([2, 2], [DB::table('integration_jobs')->where('status', 'success')->count(), DB::table('integration_jobs')->where('status', 'failed')->count()]);
+        (new AdsUnit('sync-campaigns', [(string) Str::uuid()], ['kind' => 'tiktok']))->handle(); // account deleted meanwhile: nothing to do
+        $this->assertSame(1, DB::table('tiktok_campaigns')->count());
+    }
+
+    public function test_a_provider_rate_limit_releases_the_unit_with_the_retry_after_instead_of_failing(): void
+    {
+        [$a] = $this->accounts(1);
+        $this->stub(['campaign/get' => Http::response(['code' => 40100, 'message' => 'Too many requests'], 429, ['Retry-After' => '42'])]);
+        $unit = (new AdsUnit('sync-campaigns', [$a->id], ['kind' => 'tiktok']))->withFakeQueueInteractions();
+        $unit->handle();
+        $unit->assertReleased(delay: 42);
+        $this->assertSame(0, DB::table('integration_jobs')->where('status', 'failed')->count()); // a rate limit is not an account failure
+        // the message alone is enough (TikTok sends it with HTTP 200 on some endpoints)
+        $this->stub(['campaign/get' => Http::response(['code' => 50002, 'message' => 'Request limit exceeded'], 200)]);
+        $unit = (new AdsUnit('sync-campaigns', [$a->id], ['kind' => 'tiktok']))->withFakeQueueInteractions();
+        $unit->handle();
+        $unit->assertReleased();
+        // Meta: error code 17 (user request limit)
+        $m = MetaAccount::create(['client_id' => $this->client->id, 'ad_account_id' => '55', 'ads_token' => 'ads-token-secret-1234567']);
+        $this->stub(['graph.facebook.com' => Http::response(['error' => ['message' => '(#17) User request limit reached', 'code' => 17]], 400)]);
+        $unit = (new AdsUnit('sync-campaigns', [$m->id], ['kind' => 'meta']))->withFakeQueueInteractions();
+        $unit->handle();
+        $unit->assertReleased();
+        // token refresh and audiences share the same handling
+        $this->stub(['oauth2/refresh_token' => Http::response([], 429)]);
+        $a->update(['token_expires_at' => now()->addHour()]);
+        $unit = (new AdsUnit('refresh-tokens', [$a->id]))->withFakeQueueInteractions();
+        $unit->handle();
+        $unit->assertReleased();
+        $this->assertSame('tok-plain', $a->fresh()->access_token);
+        // a normal run later succeeds
+        $this->stubs = [];
+        $this->tt['campaign/get/'] = $this->ok(['list' => [['campaign_id' => 'c1', 'campaign_name' => 'Camp']]]);
+        $unit = (new AdsUnit('sync-campaigns', [$a->id], ['kind' => 'tiktok']))->withFakeQueueInteractions();
+        $unit->handle();
+        $unit->assertNotReleased();
+        $this->assertSame(1, DB::table('tiktok_campaigns')->count());
+    }
+
+    public function test_units_have_a_timeout_far_below_the_workers_and_the_dispatcher_is_small(): void
+    {
+        foreach (['sync-campaigns', 'refresh-tokens', 'conversion-retry', 'tiktok-audiences', 'ad-optimizer', 'weekly-report', 'ad-clicks-retention'] as $t) {
+            $this->assertLessThanOrEqual(200, (new AdsUnit($t))->timeout, $t);
+            $this->assertSame($t.':'.md5(json_encode([1])), (new AdsUnit($t, [1]))->uniqueId()); // duplicates collapse while queued
+        }
+        $this->assertSame(120, (new RunAdsTask('sync-campaigns'))->timeout);
+    }
+
+    public function test_weekly_report_unit_rechecks_that_it_is_due(): void
+    {
+        config(['ads.evolution_url' => 'https://evo.test', 'ads.evolution_key' => 'k']);
+        DB::table('whatsapp_numbers')->insert(['id' => (string) Str::uuid(), 'client_id' => $this->client->id, 'phone_number' => '1', 'phone_number_id' => 'inst1', 'waba_id' => 'evolution', 'status' => 'connected']);
+        $due = ['client_id' => $this->client->id, 'enabled' => true, 'phone' => '+96179393810', 'language' => 'en', 'timezone' => 'UTC', 'weekday' => (int) gmdate('w'), 'hour' => (int) gmdate('G')];
+        DB::table('weekly_report_settings')->insert($due);
+        $this->stub(['evo.test' => Http::response(['ok' => true])]);
+        (new AdsUnit('weekly-report', [$this->client->id]))->handle();
+        (new AdsUnit('weekly-report', [$this->client->id]))->handle(); // duplicate job: last_sent_at blocks a second message
+        Http::assertSentCount(1);
+        DB::table('weekly_report_settings')->update(['last_sent_at' => null, 'hour' => ((int) gmdate('G') + 5) % 24]);
+        (new AdsUnit('weekly-report', [$this->client->id]))->handle(); // not this hour
+        Http::assertSentCount(1);
+    }
+
+    public function test_retention_deletes_in_chunks_and_covers_job_logs(): void
+    {
+        $rows = [];
+        foreach (range(1, 4500) as $i) {
+            $rows[] = ['ttclid' => "old{$i}", 'created_at' => now()->subDays(40)];
+        }
+        foreach (array_chunk($rows, 1000) as $c) {
+            DB::table('ad_clicks')->insert($c);
+        }
+        DB::table('ad_clicks')->insert(['ttclid' => 'fresh', 'created_at' => now()]);
+        $this->assertSame(4500, Scheduled::purgeAdClicks()); // three 2000-row deletes
+        $this->assertSame(['fresh'], DB::table('ad_clicks')->pluck('ttclid')->all());
+        DB::table('integration_jobs')->insert([['id' => (string) Str::uuid(), 'job_name' => 'sync-campaigns', 'status' => 'success', 'created_at' => now()->subDays(45)],
+            ['id' => (string) Str::uuid(), 'job_name' => 'sync-campaigns', 'status' => 'success', 'created_at' => now()]]);
+        $this->assertSame(1, Scheduled::purgeJobLogs());
+        $this->assertSame(1, DB::table('integration_jobs')->count());
+        (new AdsUnit('ad-clicks-retention'))->handle();
+    }
+
+    public function test_product_lists_are_paged_and_campaign_reads_are_capped(): void
+    {
+        foreach (['a', 'b', 'c'] as $n) {
+            DB::table('products')->insert(['id' => (string) Str::uuid(), 'client_id' => $this->client->id, 'name' => $n]);
+        }
+        $url = "/api/ads/clients/{$this->client->id}/products";
+        $this->as($this->clientUser)->getJson("{$url}?per_page=2")->assertOk()->assertJsonCount(2, 'products')->assertJsonPath('total', 3);
+        $this->getJson("{$url}?per_page=2&page=2")->assertOk()->assertJsonCount(1, 'products');
+        $this->getJson("{$url}?per_page=99999")->assertOk()->assertJsonCount(3, 'products');
+        $rows = array_map(fn ($i) => ['id' => (string) Str::uuid(), 'client_id' => $this->client->id, 'tenant_id' => $this->agency->id, 'campaign_id' => "c{$i}", 'campaign_name' => 'n', 'spend' => $i], range(1, 520));
+        foreach (array_chunk($rows, 200) as $c) {
+            DB::table('tiktok_campaigns')->insert($c);
+        }
+        $this->getJson("/api/ads/clients/{$this->client->id}/campaigns")->assertOk()->assertJsonCount(500, 'tiktok')->assertJsonPath('tiktok.0.campaign_id', 'c520');
+    }
+
+    public function test_the_scale_indexes_exist_and_the_migration_can_run_twice(): void
+    {
+        foreach (['ads_tt_campaigns_client_spend_idx', 'ads_conv_client_sent_idx', 'ads_jobs_created_idx', 'ads_leads_client_created_idx', 'ads_weekly_enabled_idx'] as $i) {
+            $this->assertSame(1, DB::table('pg_indexes')->where('indexname', $i)->count(), $i);
+        }
+        (require database_path('migrations/2026_12_22_300000_ads_scale_indexes.php'))->up();
     }
 }

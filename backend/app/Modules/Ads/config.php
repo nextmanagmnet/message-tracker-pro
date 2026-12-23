@@ -15,5 +15,7 @@ return [
     'evolution_url' => env('EVOLUTION_API_URL'),
     'evolution_key' => env('EVOLUTION_API_KEY'),
     'whatsapp_access_token' => env('WHATSAPP_ACCESS_TOKEN'),
+    // Provider calls per minute shared by all queued units (TikTok/Meta throttle per app).
+    'provider_per_minute' => (int) env('ADS_PROVIDER_PER_MINUTE', 300),
     'dashboard_url' => env('APP_FRONTEND_URL', 'https://wob-platform.vercel.app').'/',
 ];

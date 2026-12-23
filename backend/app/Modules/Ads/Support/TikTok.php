@@ -17,6 +17,7 @@ class TikTok
         $url = self::API.'/'.ltrim($path, '/');
         $res = $body === null ? $req->get($url, $params) : $req->post($url.($params ? '?'.http_build_query($params) : ''), $body);
         $json = $res->json();
+        RateLimited::guard($res->status(), is_array($json) ? (string) ($json['message'] ?? '') : null, null, $res->header('Retry-After'));
 
         return is_array($json) ? $json : ['code' => -1, 'message' => "Unreadable response ({$res->status()})"];
     }
@@ -39,6 +40,7 @@ class TikTok
         $res = Http::withHeaders(['Access-Token' => $token])->timeout(30)->attach($field, $contents, $name)
             ->post(self::API.'/'.$path, $fields);
         $j = $res->json() ?: ['code' => -1, 'message' => "Unreadable response ({$res->status()})"];
+        RateLimited::guard($res->status(), (string) ($j['message'] ?? ''), null, $res->header('Retry-After'));
         if (($j['code'] ?? -1) !== 0) {
             throw new TikTokApiError($path, (int) ($j['code'] ?? -1), (string) ($j['message'] ?? 'Upload failed'));
         }

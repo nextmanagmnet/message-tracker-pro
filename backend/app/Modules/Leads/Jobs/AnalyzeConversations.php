@@ -9,8 +9,9 @@ use App\Modules\Leads\Models\Lead;
 use App\Modules\Leads\Models\Message;
 use App\Modules\Leads\Support\Funnel;
 use App\Modules\Leads\Support\Llm;
+use Illuminate\Support\Facades\Cache;
 
-// Scheduled every 5 minutes (analyze-conversation): classifies quiet chats as real / qualified / client and reports the stage.
+// Scheduled every 5 minutes via fanOut() into AnalyzeBatch jobs (analyze-conversation): classifies quiet chats as real / qualified / client and reports the stage.
 class AnalyzeConversations
 {
     private const SYSTEM = <<<'TXT'
@@ -38,17 +39,49 @@ TXT;
         'additionalProperties' => false,
     ];
 
-    /** @return array{candidates:int,analyzed:int,reported:int}|null null when no model is configured */
-    public function __invoke(): ?array
+    public const BATCH = 10; // chats per queued job (a model call is a few seconds; the worker timeout is 300s)
+
+    public const PER_RUN = 500; // chats queued per scheduler tick; the rest wait for the next one
+
+    /** Scheduler entry: queue the due chats as small batches instead of analysing them in one long run. */
+    public static function fanOut(): int
+    {
+        if (! Llm::enabled()) {
+            return 0;
+        }
+        $ids = self::dueQuery()->limit(self::PER_RUN)->pluck('id')
+            ->filter(fn ($id) => Cache::add("leads:analyze:$id", 1, 600)) // already queued by an earlier tick: skip
+            ->values();
+        foreach ($ids->chunk(self::BATCH) as $chunk) {
+            AnalyzeBatch::dispatch($chunk->all());
+        }
+
+        return $ids->count();
+    }
+
+    // Debounce: only chats quiet for 3 minutes that changed since the last analysis.
+    private static function dueQuery()
+    {
+        return Conversation::where('last_message_at', '<', now()->subMinutes(3))
+            ->whereRaw('(analyzed_at IS NULL OR analyzed_at < last_message_at)')->orderBy('last_message_at');
+    }
+
+    /**
+     * @param  string[]|null  $ids  restrict to these chats (a queued batch); null = the next 50 due chats
+     * @return array{candidates:int,analyzed:int,reported:int}|null null when no model is configured
+     */
+    public function __invoke(?array $ids = null): ?array
     {
         if (! Llm::enabled()) {
             return null;
         }
-        // Debounce: only chats quiet for 3 minutes that changed since the last analysis.
-        $due = Conversation::where('last_message_at', '<', now()->subMinutes(3))
-            ->whereRaw('(analyzed_at IS NULL OR analyzed_at < last_message_at)')->orderBy('last_message_at')->limit(50)->get();
+        $deadline = microtime(true) + 200;
+        $due = ($ids === null ? self::dueQuery()->limit(50) : self::dueQuery()->whereIn('id', $ids))->get(); // re-checks "still due": reruns are no-ops
         $analyzed = $reported = 0;
         foreach ($due as $conv) {
+            if (microtime(true) > $deadline) {
+                break;
+            }
             $lead = Lead::find($conv->lead_id);
             if (! $lead || in_array($lead->stage, ['not_lead', 'client'], true)) {
                 $conv->update(['analyzed_at' => now()]);

@@ -9,24 +9,57 @@ use App\Modules\Leads\Support\Funnel;
 use App\Modules\Leads\Support\Llm;
 use App\Modules\Leads\Support\Tone;
 use App\Modules\Leads\Support\WhatsAppSender;
+use Illuminate\Support\Facades\Cache;
 
-// Scheduled every 15 minutes (ai-followups): nudges AI-active chats that went quiet, within each client's allowed hours.
+// Scheduled every 15 minutes via fanOut() into FollowUpClient jobs (ai-followups): nudges AI-active chats that went quiet, within each client's allowed hours.
 class SendFollowUps
 {
     private const SCHEMA = ['type' => 'object', 'properties' => ['message' => ['type' => 'string']], 'required' => ['message'], 'additionalProperties' => false];
 
-    /** @return int follow-ups sent */
-    public function __invoke(WhatsAppSender $sender): int
+    private static function settings()
+    {
+        return AiAgentSettings::where('enabled', true)->where('follow_up_enabled', true);
+    }
+
+    /** Scheduler entry: one queued job per client with follow-ups on, instead of every client in one long run. */
+    public static function fanOut(): int
+    {
+        if (! Llm::enabled()) {
+            return 0;
+        }
+        $n = 0;
+        self::settings()->select('client_id')->chunkById(200, function ($rows) use (&$n) {
+            foreach ($rows as $row) {
+                if (Cache::add("leads:followup:{$row->client_id}", 1, 600)) { // one in flight per client
+                    FollowUpClient::dispatch($row->client_id);
+                    $n++;
+                }
+            }
+        }, 'client_id');
+
+        return $n;
+    }
+
+    /**
+     * @param  string[]|null  $clientIds  restrict to these clients (a queued job); null = all
+     * @return int follow-ups sent
+     */
+    public function __invoke(WhatsAppSender $sender, ?array $clientIds = null): int
     {
         if (! Llm::enabled()) {
             return 0;
         }
         $now = now()->toDateTimeImmutable();
+        $deadline = microtime(true) + 200;
         $sent = 0;
-        foreach (AiAgentSettings::where('enabled', true)->where('follow_up_enabled', true)->get() as $s) {
+        $settings = self::settings()->when($clientIds !== null, fn ($q) => $q->whereIn('client_id', $clientIds))->get();
+        foreach ($settings as $s) {
             $convs = Conversation::where('client_id', $s->client_id)->where('agent_status', 'ai_active')->where('follow_up_count', '<', $s->follow_up_max ?? 2)
                 ->whereNotNull('last_outbound_at')->limit(100)->get();
             foreach ($convs as $c) {
+                if (microtime(true) > $deadline) {
+                    break 2; // the next tick picks the rest up
+                }
                 $iso = fn ($d) => $d?->toIso8601String();
                 if (! Funnel::isFollowUpEligible([
                     'agentStatus' => $c->agent_status, 'followUpEnabled' => true, 'lastInboundAt' => $iso($c->last_inbound_at),
