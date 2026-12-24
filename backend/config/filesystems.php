@@ -33,7 +33,7 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            'serve' => false, // media is on S3/public; nothing needs Laravel's signed local-file route
             'throw' => false,
             'report' => false,
         ],

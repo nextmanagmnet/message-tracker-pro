@@ -50,7 +50,7 @@ return [
     |
     */
 
-    'expiration' => null,
+    'expiration' => 60 * 24 * 30, // 30 days; the app signs the user out and they log in again
 
     /*
     |--------------------------------------------------------------------------

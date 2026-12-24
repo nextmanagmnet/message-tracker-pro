@@ -56,7 +56,7 @@ class WebhookController
         } catch (\Throwable $e) {
             Log::error('WhatsApp webhook failed: '.$e->getMessage());
 
-            return response()->json(['error' => $e->getMessage()], 500);
+            return response()->json(['error' => 'Webhook failed'], 500);
         }
     }
 
